@@ -1,0 +1,6 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {closestApproach,candidates} from '../lib/tracking.js';
+const s={lat:0,lon:0,radius:1.5,altitude:6000,lead:15};const a={hex:'test',lat:0,lon:-.005,gs:180,track:90,alt_baro:2000,seen_pos:0};
+test('approaching aircraft has positive closest approach time',()=>{const p=closestApproach(a,s);assert.ok(p.seconds>0&&p.seconds<15);assert.ok(p.distance<.001);assert.equal(candidates([a],s).length,1);});
+test('ground, high, stale and departing aircraft do not trigger',()=>{for(const override of [{alt_baro:'ground'},{alt_baro:15000},{seen_pos:40},{track:270,lon:-.05},{observedAt:Date.now()-60000},{gs:null}])assert.equal(candidates([{...a,...override}],s).length,0);});
+test('distant parallel pass does not trigger',()=>assert.equal(candidates([{...a,lat:.04}],s).length,0));
+test('old observation advances aircraft to present position',()=>assert.equal(candidates([{...a,lon:-.02,observedAt:Date.now()-15000}],s).length,1));
