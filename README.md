@@ -1,20 +1,24 @@
 # Overhead
-A personal flight-triggered projector experiment. An oversized generic jet crosses the screen immediately, without dimming the background first. Flight details remain legible above it. No microphone, account, database or paid API.
+Personal projector experiment with a browser editor, looping background media, and free live flight-triggered shadows.
 
-## Run
-Node 22+: `npm run dev`, open http://localhost:3000. No dependencies to install. `npm test` checks the closest-approach trigger; `npm run build` checks syntax.
+## Open
+- `/` is the editor. Click the document preview to type. One to three independent columns, size, line spacing, margins, gap, alignment and colours.
+- `/projector.html` is the display only. Open projector carries the full text and configuration in its URL fragment. 3:4 portrait is the default; 4:3, 16:9 and Fill are selectable. Fixed ratios are letterboxed, never stretched.
+- Same-origin tabs in the same browser sync live through BroadcastChannel and localStorage. A copied link or exported JSON carries a snapshot to another device. There is no cloud settings database or cross-device live sync.
+- Projector: F toggles fullscreen, Space tests an inbound plane, Escape clears a plane. Fullscreen button appears on hover/focus. Test inbound/outbound from the editor also reaches open projector tabs. Freeze at centre holds a test shadow for inspection.
 
-## Deploy
-Push the contents of this folder to GitHub. Import repository into Vercel, framework Other, build `npm run build`, output `public`. Vercel automatically deploys `api/aircraft.js` as a Node function. No environment variables needed. The supplied vercel.json configures these settings.
+## Backgrounds
+Solid colour, looping muted YouTube embed, or upload a video/image. YouTube must permit embedding; playback/ads/availability are controlled by YouTube and browser autoplay policy. No video download/proxy. Uploaded media stays in IndexedDB on this browser and origin (250 MB maximum, subject to available browser storage); it is not sent to Vercel, included in exports, or transferred by a link. Re-upload on another device. New uploads replace the previous locally stored file. Clear browser site data removes uploaded media and settings. MP4/H.264 is a practical broadly supported video format. Uploads loop and stay muted; videos and images crop to cover the canvas.
 
-## Use
-Start with Send a plane (clearly simulated data). Start live tracking opts into free adsb.lol requests every 10 seconds while the page is visible. Press P for projector mode, F for fullscreen, Space to simulate a pass; Escape restores controls. `/?projector` opens directly in display mode. Fullscreen still needs a gesture. Keep screen/browser awake through OS settings.
+## Shadow and flights
+Transparent flight layer: the background/document remain visible. Straight oversized generic silhouette at 80% opacity by default, with Gaussian blur (adjustable). Company/callsign eyebrow, origin–destination headline, model and altitude travel as one unit with the plane. The text is crisp; only the silhouette blurs. Reduced-motion mode holds a static shadow.
 
-Tune the trigger: set exact site coordinates (the default -33.91,151.16 is approximate Marrickville, NOT a verified Sample pin), closest horizontal pass distance, maximum altitude, lead time, animation duration. Preferences are stored in this browser. No menu integration yet. The illustration is a generic twin-engine jet, not type-specific. Live route/destination is not available from this basic feed and is never guessed.
+Sample Coffee at 37 Sydenham Road uses the location pin from the Google Maps directions linked on https://samplecoffee.com.au/pages/locations-marrickville (-33.912661,151.166547). East-facing display: inbound left to right, outbound right to left. A plausible SYD/YSSY route match determines direction; otherwise heading toward/away from Sydney Airport is used, not climb/descent alone. Exact sound timing needs on-site adjustment.
 
-## Data and limits
-Live data © adsb.lol contributors, ODbL 1.0: https://www.adsb.lol/ and https://opendatacommons.org/licenses/odbl/1-0/. Attribution is visible in controls and on live flyovers. Free service is best effort with dynamic rate limits; contact the operator before production use as requested by its API docs. No paid fallback or subscriptions. Feed errors back off to 120 seconds; unknown and stale positions never trigger. The client estimates straight-line closest approach from fresh positions, not noise arrival or guaranteed overflight. Adjust on site.
+Live data is free adsb.lol (ODbL 1.0), with visible attribution. No paid API or subscriptions. Aircraft are checked every 10 seconds while the page is visible and tracking enabled. Requests back off on failure. Only fresh, low aircraft within the predicted pass distance trigger. Global cooldown 45s; aircraft cooldown 30 minutes. Leave one projector tracking for routine use, and turn editor tracking off/close the editor when not needed to avoid duplicate polling. Nothing polls with the page closed.
 
-One visible screen polls at most 360 times/hour, before errors/backoff; close or pause when unused. Vercel quotas still apply. This prototype is for personal noncommercial use on Hobby; a future café installation needs a hosting/usage review.
+Routes use adsb.lol's inferred route endpoint, based on VRS standing data. Only a plausible two-airport match is shown, explicitly labelled Estimated route. It is not a confirmed live itinerary. Unknown, failed or ambiguous matches display Route unavailable. The route service was returning errors during development; no paid fallback is used. Route requests are limited to up to three approaching aircraft, cached per browser for 10 minutes and at CDN where possible. Server requests have timeouts; route failure does not stop the plane. Live routes are prefetched as aircraft approach. Demo routes are clearly labelled Simulated flight.
 
-Per-aircraft cooldown: 30 minutes. Global gap between flyover starts: 45 seconds. No server polling while the screen is closed. Positions are queried within 12 nautical miles; no route database is kept. Timing depends on feed latency, coverage, turns and browser throttling. Animation uses left/right direction from aircraft heading; it is not a compass alignment of the wall. Reduced-motion users see a static silhouette during the flyover.
+## Development and deployment
+Node 22+: `npm run dev`, http://localhost:3000. No dependencies. `npm test` and `npm run build`.
+GitHub jonbali99dev/Overhead, main deploys to Vercel overhead-flight. Framework Other; output public; Node API functions in api/. No environment variables. Hobby is for personal noncommercial use; review hosting/data terms before a permanent commercial deployment. Project protection is managed by Vercel.

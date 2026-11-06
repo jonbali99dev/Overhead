@@ -2,11 +2,12 @@ import http from 'node:http';
 import {readFile} from 'node:fs/promises';
 import {resolve,extname} from 'node:path';
 import handler from './api/aircraft.js';
+import routeHandler from './api/route.js';
 const root=resolve('public');
 http.createServer(async(req,res)=>{
  const url=new URL(req.url,'http://localhost');
- if(url.pathname==='/api/aircraft'){
- req.query=Object.fromEntries(url.searchParams);res.status=n=>(res.statusCode=n,res);res.json=d=>res.end(JSON.stringify(d));res.setHeader('Content-Type','application/json');return handler(req,res);
+ if(url.pathname==='/api/aircraft'||url.pathname==='/api/route'){
+ req.query=Object.fromEntries(url.searchParams);res.status=n=>(res.statusCode=n,res);res.json=d=>res.end(JSON.stringify(d));res.setHeader('Content-Type','application/json');return (url.pathname==='/api/route'?routeHandler:handler)(req,res);
  }
  const path=resolve(root,'.'+(url.pathname==='/'?'/index.html':decodeURIComponent(url.pathname)));
  if(!path.startsWith(root+'/')){res.writeHead(403);return res.end();}
