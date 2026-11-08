@@ -3,7 +3,15 @@ import {defaults,cleanConfig,encodeConfig,decodeConfig,inbound,youtubeId} from '
 import {saveMedia,getMedia} from './media.js';
 const $=id=>document.getElementById(id),isProjector=document.body.classList.contains('projector'),KEY='overhead-display-v2';
 let config=cleanConfig(defaults);try{config=cleanConfig(JSON.parse(localStorage.getItem(KEY)||'null')||defaults);}catch{}
-const linked=decodeConfig(location.hash);if(linked)config=linked;
+const samplePreset=isProjector&&new URLSearchParams(location.search).get('menu')==='sample';
+const linked=decodeConfig(location.hash);
+if(linked) config=linked;
+else if(samplePreset){
+ config=cleanConfig({...config,source:'sample',aspect:'4:3',lat:defaults.lat,lon:defaults.lon,live:true});
+}
+
+const sampleMenuUrl='https://sampleroastery.cargo.site/';
+const sampleWidth=1440,sampleHeight=1080;
 let channel;try{channel=new BroadcastChannel('overhead-display');}catch{}
 let mediaKey='',mediaUrl='',mediaVersion=0,activeAnimation=null,activeFlight=null,frozen=false,liveTimer,liveGeneration=0,feed=[],feedTime=0,failures=0,lastFlight=0,busy=false;
 const seen=new Map(),routes=new Map(),pendingRoutes=new Set();
@@ -12,22 +20,49 @@ function notice(message,error=false){if($('save-status')){$('save-status').textC
 function projectorUrl(){return `${location.origin}/projector.html#${encodeConfig(config)}`;}
 function persist(){try{localStorage.setItem(KEY,JSON.stringify(config));notice('Saved in this browser');}catch{notice('Could not save. Export settings to keep them.',true);}channel?.postMessage({type:'config',config});if($('open-projector'))$('open-projector').href=projectorUrl();}
 function fit(){const wrap=isProjector?document.querySelector('.projection'):document.querySelector('.canvas-wrap');const stage=$('stage');let w=wrap.clientWidth-(isProjector?0:36),h=isProjector?wrap.clientHeight:Math.min(innerHeight*.72,820);if(!isProjector&&innerWidth<850)h=480;
- const ratio=config.aspect==='fill'?w/h:Number(config.aspect.split(':')[0])/Number(config.aspect.split(':')[1]);if(w/h>ratio)w=h*ratio;else h=w/ratio;stage.style.width=`${w}px`;stage.style.height=`${h}px`;if($('preview-ratio'))$('preview-ratio').textContent=config.aspect==='fill'?'Fill':config.aspect;}
+ const ratio=config.aspect==='fill'?w/h:Number(config.aspect.split(':')[0])/Number(config.aspect.split(':')[1]);if(w/h>ratio)w=h*ratio;else h=w/ratio;stage.style.width=`${w}px`;stage.style.height=`${h}px`;stage.style.setProperty('--sample-scale',Math.min(w/sampleWidth,h/sampleHeight));if($('preview-ratio'))$('preview-ratio').textContent=config.aspect==='fill'?'Fill':config.aspect;}
 function renderDocument(rebuild=false){const doc=$('document');doc.style.gridTemplateColumns=`repeat(${config.columns}, minmax(0,1fr))`;doc.style.gap=`${config.gap}cqw`;doc.style.padding=`${config.padding}cqw`;doc.style.fontSize=`${config.fontSize}cqw`;doc.style.lineHeight=config.lineHeight;doc.style.color=config.color;doc.style.textAlign=config.align;
  if(rebuild||doc.children.length!==config.columns){doc.replaceChildren();for(let i=0;i<config.columns;i++){const col=document.createElement('div');col.className='doc-column';col.textContent=config.text[i];if(!isProjector){col.contentEditable='plaintext-only';col.setAttribute('role','textbox');col.setAttribute('aria-label',`Document column ${i+1}`);col.setAttribute('aria-multiline','true');col.spellcheck=false;col.addEventListener('input',()=>{config.text[i]=col.innerText.slice(0,20000);persist();});}doc.append(col);}}
 }
+function renderSampleMenu(){
+ const active=config.source==='sample';
+ const menu=$('sample-menu');
+ menu.hidden=!active;
+ $('document').hidden=active;
+ for(const id of ['canvas-color','document-background','document-controls']){
+  const controls=$(id);
+  if(controls) controls.hidden=active;
+ }
+ const note=$('sample-source-note');
+ if(note) note.hidden=!active;
+ if(!active){
+  menu.replaceChildren();
+  return;
+ }
+ if(menu.firstElementChild) return;
+ const frame=document.createElement('iframe');
+ frame.title='Sample Roastery Menu';
+ frame.src=sampleMenuUrl;
+ frame.allow='autoplay; encrypted-media; fullscreen';
+ frame.width=sampleWidth;
+ frame.height=sampleHeight;
+ frame.setAttribute('scrolling','no');
+ menu.append(frame);
+}
+
 function errorMedia(text=''){$('media-error').hidden=!text;$('media-error').textContent=text;}
 async function renderBackground(){
  $('stage').style.background=config.background;
- const key=[config.backgroundType,config.youtube,config.mediaId].join('|');if(key===mediaKey)return;mediaKey=key;const run=++mediaVersion;
+ const key=config.source==='sample'?'sample':[config.backgroundType,config.youtube,config.mediaId].join('|');if(key===mediaKey)return;mediaKey=key;const run=++mediaVersion;
  const container=$('background-media');container.replaceChildren();if(mediaUrl){URL.revokeObjectURL(mediaUrl);mediaUrl='';}errorMedia();
+ if(config.source==='sample') return;
  if(config.backgroundType==='youtube'){const id=youtubeId(config.youtube);if(!id){errorMedia('Add a valid YouTube link in the editor.');return;}const iframe=document.createElement('iframe');iframe.title='Looping background video';iframe.allow='autoplay; encrypted-media; picture-in-picture';iframe.referrerPolicy='strict-origin-when-cross-origin';iframe.src=`https://www.youtube-nocookie.com/embed/${id}?autoplay=1&mute=1&loop=1&playlist=${id}&controls=0&playsinline=1&rel=0&disablekb=1&enablejsapi=1&origin=${encodeURIComponent(location.origin)}`;container.append(iframe);}
  if(config.backgroundType==='upload'){
  try{const file=await getMedia(config.mediaId);if(run!==mediaVersion)return;if(!file){errorMedia('Background file is not on this device. Upload it in the editor.');return;}mediaUrl=URL.createObjectURL(file);const el=document.createElement(file.type.startsWith('video/')?'video':'img');el.src=mediaUrl;if(el.tagName==='VIDEO'){el.muted=true;el.autoplay=true;el.loop=true;el.playsInline=true;el.addEventListener('error',()=>errorMedia('This browser cannot play this video. Try an MP4 with H.264 video.'));el.addEventListener('canplay',()=>el.play().catch(()=>errorMedia('Click the screen to start the video.')));}else{el.alt='Background';el.onerror=()=>errorMedia('This image format is not supported.');}container.append(el);}catch{if(run===mediaVersion)errorMedia('Browser storage is unavailable. Use a YouTube background or enable storage.');}}
 }
 function syncControls(){document.querySelectorAll('[data-setting]').forEach(el=>{el.setAttribute('aria-label',(el.type==='checkbox'?'Enable tracking':el.closest('label')?.childNodes[0]?.textContent.trim())||el.dataset.setting);const value=config[el.dataset.setting];if(el.type==='checkbox')el.checked=value;else el.value=value;});document.querySelectorAll('[data-output]').forEach(el=>el.textContent=config[el.dataset.output]);if($('youtube-url'))$('youtube-url').value=config.youtube;if($('media-status'))$('media-status').textContent=config.mediaName?`${config.mediaName} · this browser only`:'Stored on this device. Maximum 250 MB.';if($('youtube-controls'))$('youtube-controls').hidden=config.backgroundType!=='youtube';if($('upload-controls'))$('upload-controls').hidden=config.backgroundType!=='upload';}
-function render(rebuild=false){fit();renderDocument(rebuild);renderBackground();syncControls();$('attribution').hidden=!config.live;if($('open-projector'))$('open-projector').href=projectorUrl();}
-function receive(next){const previous=config;config=cleanConfig(next);if(isProjector)history.replaceState(null,'',`#${encodeConfig(config)}`);render(true);if(previous.live!==config.live||previous.lat!==config.lat||previous.lon!==config.lon)restartTracking();}
+function render(rebuild=false){fit();renderDocument(rebuild);renderSampleMenu();renderBackground();syncControls();$('attribution').hidden=!config.live;if($('open-projector'))$('open-projector').href=projectorUrl();}
+function receive(next){if(samplePreset&&next.source!=='sample')return;const previous=config;config=cleanConfig(next);if(isProjector)history.replaceState(null,'',`#${encodeConfig(config)}`);render(true);if(previous.live!==config.live||previous.lat!==config.lat||previous.lon!==config.lon)restartTracking();}
 channel?.addEventListener('message',e=>{if(e.data?.type==='config')receive(e.data.config);if(e.data?.type==='demo'){fly(e.data.aircraft,e.data.route,true,e.data.freeze);}});
 window.addEventListener('storage',e=>{if(e.key===KEY&&e.newValue){try{receive(JSON.parse(e.newValue));}catch{}}});
 window.addEventListener('hashchange',()=>{const value=decodeConfig(location.hash);if(value)receive(value);});
