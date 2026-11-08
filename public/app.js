@@ -5,13 +5,17 @@ const $=id=>document.getElementById(id),isProjector=document.body.classList.cont
 let config=cleanConfig(defaults);try{config=cleanConfig(JSON.parse(localStorage.getItem(KEY)||'null')||defaults);}catch{}
 const samplePreset=isProjector&&new URLSearchParams(location.search).get('menu')==='sample';
 const linked=decodeConfig(location.hash);
-if(linked) config=linked;
-else if(samplePreset){
- config=cleanConfig({...config,source:'sample',aspect:'4:3',lat:defaults.lat,lon:defaults.lon,live:true});
+if(samplePreset){
+ config=cleanConfig({
+  ...config,lat:defaults.lat,lon:defaults.lon,live:true,...linked,source:'sample'
+ });
+}else if(linked){
+ config=linked;
 }
 
 const sampleMenuUrl='https://sampleroastery.cargo.site/';
 const sampleWidth=1440,sampleHeight=1080;
+const displayAspect=()=>config.source==='sample'?'4:3':config.aspect;
 let channel;try{channel=new BroadcastChannel('overhead-display');}catch{}
 let mediaKey='',mediaUrl='',mediaVersion=0,activeAnimation=null,activeFlight=null,frozen=false,liveTimer,liveGeneration=0,feed=[],feedTime=0,failures=0,lastFlight=0,busy=false;
 const seen=new Map(),routes=new Map(),pendingRoutes=new Set();
@@ -20,7 +24,9 @@ function notice(message,error=false){if($('save-status')){$('save-status').textC
 function projectorUrl(){return `${location.origin}/projector.html#${encodeConfig(config)}`;}
 function persist(){try{localStorage.setItem(KEY,JSON.stringify(config));notice('Saved in this browser');}catch{notice('Could not save. Export settings to keep them.',true);}channel?.postMessage({type:'config',config});if($('open-projector'))$('open-projector').href=projectorUrl();}
 function fit(){const wrap=isProjector?document.querySelector('.projection'):document.querySelector('.canvas-wrap');const stage=$('stage');let w=wrap.clientWidth-(isProjector?0:36),h=isProjector?wrap.clientHeight:Math.min(innerHeight*.72,820);if(!isProjector&&innerWidth<850)h=480;
- const ratio=config.aspect==='fill'?w/h:Number(config.aspect.split(':')[0])/Number(config.aspect.split(':')[1]);if(w/h>ratio)w=h*ratio;else h=w/ratio;stage.style.width=`${w}px`;stage.style.height=`${h}px`;stage.style.setProperty('--sample-scale',Math.min(w/sampleWidth,h/sampleHeight));if($('preview-ratio'))$('preview-ratio').textContent=config.aspect==='fill'?'Fill':config.aspect;}
+ const aspect=displayAspect();
+ const [width,height]=aspect.split(':').map(Number);
+ const ratio=aspect==='fill'?w/h:width/height;if(w/h>ratio)w=h*ratio;else h=w/ratio;stage.style.width=`${w}px`;stage.style.height=`${h}px`;stage.style.setProperty('--sample-scale',Math.min(w/sampleWidth,h/sampleHeight));if($('preview-ratio'))$('preview-ratio').textContent=aspect==='fill'?'Fill':aspect;}
 function renderDocument(rebuild=false){const doc=$('document');doc.style.gridTemplateColumns=`repeat(${config.columns}, minmax(0,1fr))`;doc.style.gap=`${config.gap}cqw`;doc.style.padding=`${config.padding}cqw`;doc.style.fontSize=`${config.fontSize}cqw`;doc.style.lineHeight=config.lineHeight;doc.style.color=config.color;doc.style.textAlign=config.align;
  if(rebuild||doc.children.length!==config.columns){doc.replaceChildren();for(let i=0;i<config.columns;i++){const col=document.createElement('div');col.className='doc-column';col.textContent=config.text[i];if(!isProjector){col.contentEditable='plaintext-only';col.setAttribute('role','textbox');col.setAttribute('aria-label',`Document column ${i+1}`);col.setAttribute('aria-multiline','true');col.spellcheck=false;col.addEventListener('input',()=>{config.text[i]=col.innerText.slice(0,20000);persist();});}doc.append(col);}}
 }
@@ -60,14 +66,16 @@ async function renderBackground(){
  if(config.backgroundType==='upload'){
  try{const file=await getMedia(config.mediaId);if(run!==mediaVersion)return;if(!file){errorMedia('Background file is not on this device. Upload it in the editor.');return;}mediaUrl=URL.createObjectURL(file);const el=document.createElement(file.type.startsWith('video/')?'video':'img');el.src=mediaUrl;if(el.tagName==='VIDEO'){el.muted=true;el.autoplay=true;el.loop=true;el.playsInline=true;el.addEventListener('error',()=>errorMedia('This browser cannot play this video. Try an MP4 with H.264 video.'));el.addEventListener('canplay',()=>el.play().catch(()=>errorMedia('Click the screen to start the video.')));}else{el.alt='Background';el.onerror=()=>errorMedia('This image format is not supported.');}container.append(el);}catch{if(run===mediaVersion)errorMedia('Browser storage is unavailable. Use a YouTube background or enable storage.');}}
 }
-function syncControls(){document.querySelectorAll('[data-setting]').forEach(el=>{el.setAttribute('aria-label',(el.type==='checkbox'?'Enable tracking':el.closest('label')?.childNodes[0]?.textContent.trim())||el.dataset.setting);const value=config[el.dataset.setting];if(el.type==='checkbox')el.checked=value;else el.value=value;});document.querySelectorAll('[data-output]').forEach(el=>el.textContent=config[el.dataset.output]);if($('youtube-url'))$('youtube-url').value=config.youtube;if($('media-status'))$('media-status').textContent=config.mediaName?`${config.mediaName} · this browser only`:'Stored on this device. Maximum 250 MB.';if($('youtube-controls'))$('youtube-controls').hidden=config.backgroundType!=='youtube';if($('upload-controls'))$('upload-controls').hidden=config.backgroundType!=='upload';}
+function syncControls(){document.querySelectorAll('[data-setting]').forEach(el=>{el.setAttribute('aria-label',(el.type==='checkbox'?'Enable tracking':el.closest('label')?.childNodes[0]?.textContent.trim())||el.dataset.setting);const key=el.dataset.setting;
+ if(key==='aspect')el.disabled=config.source==='sample';
+ const value=key==='aspect'?displayAspect():config[key];if(el.type==='checkbox')el.checked=value;else el.value=value;});document.querySelectorAll('[data-output]').forEach(el=>el.textContent=config[el.dataset.output]);if($('youtube-url'))$('youtube-url').value=config.youtube;if($('media-status'))$('media-status').textContent=config.mediaName?`${config.mediaName} · this browser only`:'Stored on this device. Maximum 250 MB.';if($('youtube-controls'))$('youtube-controls').hidden=config.backgroundType!=='youtube';if($('upload-controls'))$('upload-controls').hidden=config.backgroundType!=='upload';}
 function render(rebuild=false){fit();renderDocument(rebuild);renderSampleMenu();renderBackground();syncControls();$('attribution').hidden=!config.live;if($('open-projector'))$('open-projector').href=projectorUrl();}
 function receive(next){if(samplePreset&&next.source!=='sample')return;const previous=config;config=cleanConfig(next);if(isProjector)history.replaceState(null,'',`#${encodeConfig(config)}`);render(true);if(previous.live!==config.live||previous.lat!==config.lat||previous.lon!==config.lon)restartTracking();}
 channel?.addEventListener('message',e=>{if(e.data?.type==='config')receive(e.data.config);if(e.data?.type==='demo'){fly(e.data.aircraft,e.data.route,true,e.data.freeze);}});
 window.addEventListener('storage',e=>{if(e.key===KEY&&e.newValue){try{receive(JSON.parse(e.newValue));}catch{}}});
 window.addEventListener('hashchange',()=>{const value=decodeConfig(location.hash);if(value)receive(value);});
 window.addEventListener('resize',fit);new ResizeObserver(fit).observe(isProjector?document.querySelector('.projection'):document.querySelector('.canvas-wrap'));
-function svgMarkup(){return `<svg class="plane-shadow" viewBox="0 0 1000 680" preserveAspectRatio="none" aria-label="Aircraft shadow" role="img"><defs><filter id="soft-shadow" x="-30%" y="-30%" width="160%" height="160%" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="${config.blur}"/></filter></defs><path d="M980 340 C972 324 936 315 885 312 L603 306 L364 31 Q352 18 334 18 L294 18 L421 307 L191 317 L88 223 L45 223 L87 329 L21 334 L21 346 L87 351 L45 457 L88 457 L191 363 L421 373 L294 662 L334 662 Q352 662 364 649 L603 374 L885 368 C936 365 972 356 980 340 Z"/><rect x="440" y="195" width="82" height="30" rx="13"/><rect x="440" y="455" width="82" height="30" rx="13"/></svg>`;}
+function svgMarkup(){return `<svg class="plane-shadow" viewBox="0 0 1000 680" preserveAspectRatio="none" aria-label="Aircraft shadow" role="img"><defs><filter id="soft-shadow" x="-30%" y="-30%" width="160%" height="160%" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="${config.blur}"/></filter></defs><path d="M980 340 C980 278 924 218 832 218 L630 218 L385 37 Q367 20 349 20 L306 20 L411 218 L237 218 L101 143 L50 143 L103 297 L28 327 L28 353 L103 383 L50 537 L101 537 L237 462 L411 462 L306 660 L349 660 Q367 660 385 643 L630 462 L832 462 C924 462 980 402 980 340 Z"/><rect x="468" y="163" width="100" height="38" rx="13"/><rect x="468" y="479" width="100" height="38" rx="13"/></svg>`;}
 function stopFlight(){activeAnimation?.cancel();activeAnimation=null;activeFlight=null;busy=false;frozen=false;$('flyover').hidden=true;if($('freeze'))$('freeze').textContent='Freeze at centre';}
 function fly(a,route,demo=false,freeze=false){
  stopFlight();busy=true;lastFlight=Date.now();const layer=$('flyover');layer.replaceChildren();layer.hidden=false;const group=document.createElement('div');group.className='flying-group';group.innerHTML=svgMarkup();const shadow=group.querySelector('svg');shadow.style.opacity=config.opacity/100;const arriving=inbound(a,route);shadow.classList.toggle('reverse',!arriving);
