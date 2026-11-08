@@ -1,3 +1,5 @@
+export const metresFromFeet = feet => feet * 0.3048;
+
 export function closestApproach(a, site) {
   if (![a.lat,a.lon,a.track,a.gs].every(Number.isFinite) || a.gs < 50) return null;
   const y=(a.lat-site.lat)*111.195, x=(a.lon-site.lon)*111.195*Math.cos(site.lat*Math.PI/180);
@@ -9,7 +11,7 @@ export function closestApproach(a, site) {
 export function candidates(aircraft, settings, now=Date.now()) {
  return aircraft.flatMap(a=>{
   const age=(Number(a.seen_pos)||0)+Math.max(0,(now-(a.observedAt||now))/1000);
-  if(!Number.isFinite(a.alt_baro)||a.alt_baro<150||a.alt_baro>settings.altitude||age>20) return [];
+  if(!Number.isFinite(a.alt_baro)||a.alt_baro<150||metresFromFeet(a.alt_baro)>settings.altitudeMeters||age>20) return [];
   const position={...a};
   if(Number.isFinite(a.track)&&Number.isFinite(a.gs)){
     const km=a.gs*1.852/3600*age, rad=a.track*Math.PI/180;

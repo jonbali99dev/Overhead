@@ -1,4 +1,4 @@
-import {candidates} from './tracking.js';
+import {candidates,metresFromFeet} from './tracking.js';
 import {defaults,cleanConfig,encodeConfig,decodeConfig,inbound,youtubeId} from './flight.js';
 import {saveMedia,getMedia} from './media.js';
 const $=id=>document.getElementById(id),isProjector=document.body.classList.contains('projector'),KEY='overhead-display-v2';
@@ -11,8 +11,10 @@ const fixedSample=isProjector&&location.pathname.replace(/\/$/,'')==='/sample';
 const samplePreset=isProjector&&(fixedSample||new URLSearchParams(location.search).get('menu')==='sample');
 const linked=decodeConfig(location.hash);
 if(samplePreset){
+ const savedSample=readSaved(SAMPLE_KEY);
  config=cleanConfig({
-  ...config,lat:defaults.lat,lon:defaults.lon,live:true,...readSaved(SAMPLE_KEY),...linked,source:'sample'
+  ...config,lat:defaults.lat,lon:defaults.lon,radius:defaults.radius,altitudeMeters:defaults.altitudeMeters,live:true,
+  ...(savedSample&&cleanConfig(savedSample)),...linked,source:'sample'
  });
 }else if(linked){
  config=linked;
@@ -123,7 +125,7 @@ function updateFlightLabel(){
  heading.textContent=route?`${route.origin} – ${route.destination}`:callsign;
  const details=document.createElement('p');
  details.className='details';
- details.textContent=[models[a.t]||a.t,Number.isFinite(a.alt_baro)?`${Math.round(a.alt_baro).toLocaleString()} ft`:null].filter(Boolean).join(' · ');
+ details.textContent=[models[a.t]||a.t,Number.isFinite(a.alt_baro)?`${Math.round(metresFromFeet(a.alt_baro)).toLocaleString('en-AU')} m`:null].filter(Boolean).join(' · ');
  const note=document.createElement('p');
  note.className='route-note';
  note.textContent=demo?'Simulated flight':route?'Estimated route':'';
