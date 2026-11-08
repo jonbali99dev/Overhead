@@ -8,11 +8,18 @@
     },
     "api/route.js": {
       "maxDuration": 10
+    },
+    "api/sample-revision.js": {
+      "maxDuration": 10
     }
   },
   "rewrites": [
     {
       "source": "/projector",
+      "destination": "/projector.html"
+    },
+    {
+      "source": "/sample",
       "destination": "/projector.html"
     }
   ]

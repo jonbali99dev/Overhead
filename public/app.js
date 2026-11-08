@@ -2,12 +2,17 @@ import {candidates} from './tracking.js';
 import {defaults,cleanConfig,encodeConfig,decodeConfig,inbound,youtubeId} from './flight.js';
 import {saveMedia,getMedia} from './media.js';
 const $=id=>document.getElementById(id),isProjector=document.body.classList.contains('projector'),KEY='overhead-display-v2';
-let config=cleanConfig(defaults);try{config=cleanConfig(JSON.parse(localStorage.getItem(KEY)||'null')||defaults);}catch{}
-const samplePreset=isProjector&&new URLSearchParams(location.search).get('menu')==='sample';
+const SAMPLE_KEY='overhead-sample-display';
+function readSaved(key){
+ try{return JSON.parse(localStorage.getItem(key));}catch{return null;}
+}
+let config=cleanConfig(readSaved(KEY)||defaults);
+const fixedSample=isProjector&&location.pathname.replace(/\/$/,'')==='/sample';
+const samplePreset=isProjector&&(fixedSample||new URLSearchParams(location.search).get('menu')==='sample');
 const linked=decodeConfig(location.hash);
 if(samplePreset){
  config=cleanConfig({
-  ...config,lat:defaults.lat,lon:defaults.lon,live:true,...linked,source:'sample'
+  ...config,lat:defaults.lat,lon:defaults.lon,live:true,...readSaved(SAMPLE_KEY),...linked,source:'sample'
  });
 }else if(linked){
  config=linked;
@@ -21,8 +26,8 @@ let mediaKey='',mediaUrl='',mediaVersion=0,activeAnimation=null,activeFlight=nul
 const seen=new Map(),routes=new Map(),pendingRoutes=new Set();
 const names={QFA:'Qantas',VOZ:'Virgin Australia',JST:'Jetstar',RXA:'Rex',UAE:'Emirates',SIA:'Singapore Airlines',ANZ:'Air New Zealand',QTR:'Qatar Airways',CPA:'Cathay Pacific',ETD:'Etihad',THA:'Thai Airways',ANA:'ANA',JAL:'Japan Airlines',UAL:'United Airlines',DAL:'Delta Air Lines',CSN:'China Southern',CES:'China Eastern',CCA:'Air China',SCO:'Scoot',QLK:'QantasLink'},models={B738:'Boeing 737-800',B789:'Boeing 787-9',B788:'Boeing 787-8',B77W:'Boeing 777-300ER',A388:'Airbus A380',A320:'Airbus A320',A321:'Airbus A321',A359:'Airbus A350-900',DH8D:'Dash 8',SF34:'Saab 340'};
 function notice(message,error=false){if($('save-status')){$('save-status').textContent=message;$('save-status').style.color=error?'#b04c35':'';}}
-function projectorUrl(){return `${location.origin}/projector.html#${encodeConfig(config)}`;}
-function persist(){try{localStorage.setItem(KEY,JSON.stringify(config));notice('Saved in this browser');}catch{notice('Could not save. Export settings to keep them.',true);}channel?.postMessage({type:'config',config});if($('open-projector'))$('open-projector').href=projectorUrl();}
+function projectorUrl(){return config.source==='sample'?`${location.origin}/sample`:`${location.origin}/projector.html#${encodeConfig(config)}`;}
+function persist(){try{const saved=JSON.stringify(config);if(config.source==='sample')localStorage.setItem(SAMPLE_KEY,saved);localStorage.setItem(KEY,saved);notice('Saved in this browser');}catch{notice('Could not save. Export settings to keep them.',true);}channel?.postMessage({type:'config',config});if($('open-projector'))$('open-projector').href=projectorUrl();}
 function fit(){const wrap=isProjector?document.querySelector('.projection'):document.querySelector('.canvas-wrap');const stage=$('stage');let w=wrap.clientWidth-(isProjector?0:36),h=isProjector?wrap.clientHeight:Math.min(innerHeight*.72,820);if(!isProjector&&innerWidth<850)h=480;
  const aspect=displayAspect();
  const [width,height]=aspect.split(':').map(Number);
@@ -70,12 +75,24 @@ function syncControls(){document.querySelectorAll('[data-setting]').forEach(el=>
  if(key==='aspect')el.disabled=config.source==='sample';
  const value=key==='aspect'?displayAspect():config[key];if(el.type==='checkbox')el.checked=value;else el.value=value;});document.querySelectorAll('[data-output]').forEach(el=>el.textContent=config[el.dataset.output]);if($('youtube-url'))$('youtube-url').value=config.youtube;if($('media-status'))$('media-status').textContent=config.mediaName?`${config.mediaName} · this browser only`:'Stored on this device. Maximum 250 MB.';if($('youtube-controls'))$('youtube-controls').hidden=config.backgroundType!=='youtube';if($('upload-controls'))$('upload-controls').hidden=config.backgroundType!=='upload';}
 function render(rebuild=false){fit();renderDocument(rebuild);renderSampleMenu();renderBackground();syncControls();$('attribution').hidden=!config.live;if($('open-projector'))$('open-projector').href=projectorUrl();}
-function receive(next){if(samplePreset&&next.source!=='sample')return;const previous=config;config=cleanConfig(next);if(isProjector)history.replaceState(null,'',`#${encodeConfig(config)}`);render(true);if(previous.live!==config.live||previous.lat!==config.lat||previous.lon!==config.lon)restartTracking();}
+function receive(next){
+ if(samplePreset&&next.source!=='sample')return;
+ const previous=config;
+ config=cleanConfig(next);
+ if(isProjector&&!fixedSample)history.replaceState(null,'',`#${encodeConfig(config)}`);
+ render(true);
+ if(previous.live!==config.live||previous.lat!==config.lat||previous.lon!==config.lon)restartTracking();
+ if(activeFlight&&(previous.opacity!==config.opacity||previous.blur!==config.blur)){
+  const shadow=$('flyover').querySelector('.plane-shadow');
+  shadow.style.opacity=config.opacity/100;
+  shadow.querySelector('feGaussianBlur').setAttribute('stdDeviation',config.blur);
+ }
+}
 channel?.addEventListener('message',e=>{if(e.data?.type==='config')receive(e.data.config);if(e.data?.type==='demo'){fly(e.data.aircraft,e.data.route,true,e.data.freeze);}});
 window.addEventListener('storage',e=>{if(e.key===KEY&&e.newValue){try{receive(JSON.parse(e.newValue));}catch{}}});
 window.addEventListener('hashchange',()=>{const value=decodeConfig(location.hash);if(value)receive(value);});
 window.addEventListener('resize',fit);new ResizeObserver(fit).observe(isProjector?document.querySelector('.projection'):document.querySelector('.canvas-wrap'));
-function svgMarkup(){return `<svg class="plane-shadow" viewBox="0 0 1000 680" preserveAspectRatio="none" aria-label="Aircraft shadow" role="img"><defs><filter id="soft-shadow" x="-30%" y="-30%" width="160%" height="160%" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="${config.blur}"/></filter></defs><path d="M980 340 C980 278 924 218 832 218 L630 218 L385 37 Q367 20 349 20 L306 20 L411 218 L237 218 L101 143 L50 143 L103 297 L28 327 L28 353 L103 383 L50 537 L101 537 L237 462 L411 462 L306 660 L349 660 Q367 660 385 643 L630 462 L832 462 C924 462 980 402 980 340 Z"/><rect x="468" y="163" width="100" height="38" rx="13"/><rect x="468" y="479" width="100" height="38" rx="13"/></svg>`;}
+function svgMarkup(){return `<svg class="plane-shadow" viewBox="0 0 1000 680" preserveAspectRatio="none" aria-label="Aircraft shadow" role="img"><defs><filter id="soft-shadow" x="-30%" y="-30%" width="160%" height="160%" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="${config.blur}"/></filter></defs><path d="M980 340 C980 287 924 238 832 238 L630 238 L385 37 Q367 20 349 20 L306 20 L411 238 L237 238 L101 151 L50 151 L103 303 L28 327 L28 353 L103 377 L50 529 L101 529 L237 442 L411 442 L306 660 L349 660 Q367 660 385 643 L630 442 L832 442 C924 442 980 393 980 340 Z"/><rect x="468" y="163" width="100" height="38" rx="13"/><rect x="468" y="479" width="100" height="38" rx="13"/></svg>`;}
 function stopFlight(){activeAnimation?.cancel();activeAnimation=null;activeFlight=null;busy=false;frozen=false;$('flyover').hidden=true;if($('freeze'))$('freeze').textContent='Freeze at centre';}
 function fly(a,route,demo=false,freeze=false){
  stopFlight();busy=true;lastFlight=Date.now();const layer=$('flyover');layer.replaceChildren();layer.hidden=false;const group=document.createElement('div');group.className='flying-group';group.innerHTML=svgMarkup();const shadow=group.querySelector('svg');shadow.style.opacity=config.opacity/100;const arriving=inbound(a,route);shadow.classList.toggle('reverse',!arriving);
@@ -111,4 +128,27 @@ if(!isProjector){
  document.addEventListener('keydown',e=>{if(e.key.toLowerCase()==='f')$('fullscreen').click();if(e.code==='Space'){e.preventDefault();demo(true);}if(e.key==='Escape')stopFlight();});
 }
 channel?.addEventListener('message',e=>{if(e.data?.type==='stop')stopFlight();});
+let menuRevision;
+async function refreshSampleMenu(){
+ const frame=$('sample-menu').querySelector('iframe');
+ if(document.hidden||busy||!frame)return;
+ try{
+  const response=await fetch('/api/sample-revision',{signal:AbortSignal.timeout(10000)});
+  if(!response.ok)return;
+  const {revision}=await response.json();
+  if(!/^[a-f0-9]{64}$/.test(revision)||!frame.isConnected||busy)return;
+  if(menuRevision&&menuRevision!==revision){
+   const updatedUrl=new URL(sampleMenuUrl);
+   updatedUrl.searchParams.set('overheadRevision',revision);
+   frame.src=updatedUrl.href;
+  }
+  menuRevision=revision;
+ }catch{
+  // Keep the current menu visible if a revision check fails.
+ }
+}
 render(true);restartTracking();
+if(isProjector){
+ refreshSampleMenu();
+ setInterval(refreshSampleMenu,60000);
+}

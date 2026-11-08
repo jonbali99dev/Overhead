@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "node server.mjs",
     "test": "node --test",
-    "build": "node --check public/app.js && node --check public/flight.js && node --check public/media.js && node --check api/aircraft.js && node --check api/route.js"
+    "build": "node --check public/app.js && node --check public/flight.js && node --check public/media.js && node --check api/aircraft.js && node --check api/route.js && node --check api/sample-revision.js"
   },
   "engines": {
     "node": ">=22"
