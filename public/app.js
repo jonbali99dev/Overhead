@@ -95,8 +95,14 @@ window.addEventListener('resize',fit);new ResizeObserver(fit).observe(isProjecto
 function svgMarkup(){return `<svg class="plane-shadow" viewBox="0 0 1000 680" preserveAspectRatio="none" aria-label="Aircraft shadow" role="img"><defs><filter id="soft-shadow" x="-30%" y="-30%" width="160%" height="160%" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="${config.blur}"/></filter></defs><path d="M980 340 C980 287 924 238 832 238 L630 238 L385 37 Q367 20 349 20 L306 20 L411 238 L237 238 L101 151 L50 151 L103 303 L28 327 L28 353 L103 377 L50 529 L101 529 L237 442 L411 442 L306 660 L349 660 Q367 660 385 643 L630 442 L832 442 C924 442 980 393 980 340 Z"/><rect x="468" y="163" width="100" height="38" rx="13"/><rect x="468" y="479" width="100" height="38" rx="13"/></svg>`;}
 function stopFlight(){activeAnimation?.cancel();activeAnimation=null;activeFlight=null;busy=false;frozen=false;$('flyover').hidden=true;$('attribution').hidden=true;if($('freeze'))$('freeze').textContent='Freeze at centre';}
 function fly(a,route,demo=false,freeze=false){
- stopFlight();busy=true;lastFlight=Date.now();const layer=$('flyover');layer.replaceChildren();layer.hidden=false;$('attribution').hidden=demo;const group=document.createElement('div');group.className='flying-group';group.innerHTML=svgMarkup();const shadow=group.querySelector('svg');shadow.style.opacity=config.opacity/100;const arriving=inbound(a,route);shadow.classList.toggle('reverse',!arriving);
- const label=document.createElement('div');label.className='flight-label';const callsign=a.flight?.trim()||a.r||'Aircraft';const eyebrow=document.createElement('p');eyebrow.textContent=`${callsign} · ${names[callsign.slice(0,3)]||'Airline unavailable'}`;const heading=document.createElement('h2');heading.textContent=route?.origin&&route?.destination?`${route.origin} – ${route.destination}`:'Route unavailable';const details=document.createElement('p');details.className='details';details.textContent=[models[a.t]||a.t,Number.isFinite(a.alt_baro)?`${Math.round(a.alt_baro).toLocaleString()} ft`:null].filter(Boolean).join(' · ');const note=document.createElement('p');note.className='route-note';note.textContent=demo?'Simulated flight':route?'Estimated route':'';label.append(eyebrow,heading,details,note);group.append(label);layer.append(group);activeFlight={a,route,demo};
+ stopFlight();busy=true;lastFlight=Date.now();const layer=$('flyover');layer.replaceChildren();layer.hidden=false;const group=document.createElement('div');group.className='flying-group';group.innerHTML=svgMarkup();const shadow=group.querySelector('svg');shadow.style.opacity=config.opacity/100;const arriving=inbound(a,route);shadow.classList.toggle('reverse',!arriving);
+ const label=document.createElement('div');
+ label.className='flight-label';
+ group.append(label);
+ layer.append(group);
+ activeFlight={a,route,demo,label};
+ updateFlightLabel();
+ if(!demo&&!route)loadRoute(a);
  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
  activeAnimation=group.animate(reduce?[{transform:'translateX(0)'},{transform:'translateX(0)'}]:[{transform:`translateX(${arriving?-90:90}%)`},{transform:`translateX(${arriving?90:-90}%)`}],{duration:config.duration*1000,easing:'linear',fill:'forwards'});
  const animation=activeAnimation;animation.finished.then(()=>{if(activeAnimation===animation)stopFlight();}).catch(()=>{});
@@ -106,11 +112,53 @@ function demo(arriving=true,freeze=false){const a={hex:'demo',flight:arriving?'Q
 function startBackground(){const media=$('background-media');media.querySelector('video')?.play().then(()=>errorMedia()).catch(()=>{});media.querySelector('iframe')?.contentWindow?.postMessage(JSON.stringify({event:'command',func:'playVideo',args:[]}), 'https://www.youtube-nocookie.com');}
 $('stage').addEventListener('click',startBackground);
 function feedStatus(text){if($('feed-status'))$('feed-status').textContent=text;}
-async function loadRoute(a){const key=a.flight?.trim();if(!key)return null;const existing=routes.get(key);if(existing&&Date.now()-existing.time<600000)return existing.value;if(pendingRoutes.has(key))return null;pendingRoutes.add(key);
- try{const r=await fetch(`/api/route?callsign=${encodeURIComponent(key)}&lat=${a.lat}&lon=${a.lon}`,{signal:AbortSignal.timeout(6000)});if(!r.ok)throw Error();const d=await r.json();routes.set(key,{time:Date.now(),value:d.route||null});return d.route||null;}catch{routes.set(key,{time:Date.now(),value:null});return null;}finally{pendingRoutes.delete(key);}}
+function updateFlightLabel(){
+ const {a,route,demo,label}=activeFlight;
+ const reportedCallsign=a.flight?.trim();
+ const callsign=reportedCallsign&&!/^@+$/.test(reportedCallsign)?reportedCallsign:a.r||'Aircraft';
+ const airline=route?.airline||names[callsign.slice(0,3)];
+ const eyebrow=document.createElement('p');
+ eyebrow.textContent=route?[callsign,airline].filter(Boolean).join(' · '):airline||'Aircraft overhead';
+ const heading=document.createElement('h2');
+ heading.textContent=route?`${route.origin} – ${route.destination}`:callsign;
+ const details=document.createElement('p');
+ details.className='details';
+ details.textContent=[models[a.t]||a.t,Number.isFinite(a.alt_baro)?`${Math.round(a.alt_baro).toLocaleString()} ft`:null].filter(Boolean).join(' · ');
+ const note=document.createElement('p');
+ note.className='route-note';
+ note.textContent=demo?'Simulated flight':route?'Estimated route':'';
+ label.replaceChildren(eyebrow,heading,details,note);
+ const attribution=$('attribution');
+ attribution.textContent=route?.source==='adsbdb'?'adsb.lol · ODbL · adsbdb.com':'adsb.lol · ODbL';
+ attribution.hidden=demo;
+}
+
+async function loadRoute(a){
+ const key=a.flight?.trim();
+ if(!key||pendingRoutes.has(key))return;
+ const existing=routes.get(key);
+ if(existing&&Date.now()-existing.time<(existing.value?600000:20000))return;
+
+ pendingRoutes.add(key);
+ let route=null;
+ try{
+  const query=new URLSearchParams({callsign:key,lat:a.lat,lon:a.lon});
+  const response=await fetch(`/api/route?${query}`,{signal:AbortSignal.timeout(9000)});
+  if(response.ok)route=(await response.json()).route||null;
+ }catch{
+  // Retry briefly while the aircraft is still approaching.
+ }finally{
+  pendingRoutes.delete(key);
+ }
+ routes.set(key,{time:Date.now(),value:route});
+ if(route&&activeFlight&&!activeFlight.demo&&activeFlight.a.hex===a.hex&&activeFlight.a.flight?.trim()===key){
+  activeFlight.route=route;
+  updateFlightLabel();
+ }
+}
 async function poll(run){if(!config.live||run!==liveGeneration)return;if(document.hidden){liveTimer=setTimeout(()=>poll(run),10000);return;}
  try{const r=await fetch(`/api/aircraft?lat=${config.lat}&lon=${config.lon}`,{signal:AbortSignal.timeout(12000)});if(!r.ok)throw Error();const data=await r.json();if(!Array.isArray(data.aircraft)||Math.abs(Date.now()-data.observedAt)>25000)throw Error();if(run!==liveGeneration)return;feed=data.aircraft;feedTime=data.observedAt;failures=0;feedStatus(`${feed.filter(a=>Number.isFinite(a.alt_baro)&&a.alt_baro>150).length} airborne nearby`);
- const upcoming=candidates(feed.map(a=>({...a,observedAt:feedTime})),{...config,lead:60}).slice(0,3);upcoming.forEach(a=>loadRoute(a));
+ const upcoming=candidates(feed.map(a=>({...a,observedAt:feedTime})),{...config,lead:90}).slice(0,3);upcoming.forEach(a=>loadRoute(a));
  }catch{if(run!==liveGeneration)return;feed=[];feedTime=0;failures++;feedStatus('Feed unavailable. Retrying.');}if(config.live&&run===liveGeneration)liveTimer=setTimeout(()=>poll(run),Math.min(120000,10000*2**Math.min(failures,4)));}
 function restartTracking(){liveGeneration++;clearTimeout(liveTimer);feed=[];feedTime=0;failures=0;if(config.live){feedStatus('Connecting');poll(liveGeneration);}else feedStatus('Tracking off');}
 setInterval(()=>{if(!config.live||document.hidden||busy||Date.now()-lastFlight<45000||Date.now()-feedTime>25000)return;for(const [hex,t]of seen)if(Date.now()-t>1800000)seen.delete(hex);const a=candidates(feed.map(a=>({...a,observedAt:feedTime})),config).find(a=>!seen.has(a.hex));if(a){seen.set(a.hex,Date.now());const cached=routes.get(a.flight?.trim());const route=cached&&Date.now()-cached.time<600000?cached.value:null;fly(a,route,false);}},1000);
