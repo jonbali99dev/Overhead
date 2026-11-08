@@ -1,4 +1,4 @@
-import {test} from 'node:test';import assert from 'node:assert/strict';import {inbound,youtubeId,cleanConfig,encodeConfig,decodeConfig,defaults} from '../public/flight.js';import {normalizeRoute} from '../lib/routes.js';
+import {test} from 'node:test';import assert from 'node:assert/strict';import {inbound,youtubeId,cleanConfig,encodeConfig,decodeConfig,defaults,planeShape} from '../public/flight.js';import {normalizeRoute} from '../lib/routes.js';
 test('east facing display: route takes priority, with geometric fallback',()=>{const a={lat:-33.912661,lon:151.166547,track:160};assert.equal(inbound(a),true);assert.equal(inbound({...a,track:340}),false);assert.equal(inbound(a,{originCode:'SYD'}),false);assert.equal(inbound({...a,track:340},{destinationCode:'YSSY'}),true);});
 test('youtube accepts only supported hosts and valid video IDs',()=>{assert.equal(youtubeId('https://youtu.be/dQw4w9WgXcQ?t=20'),'dQw4w9WgXcQ');assert.equal(youtubeId('https://www.youtube.com/watch?v=dQw4w9WgXcQ'),'dQw4w9WgXcQ');assert.equal(youtubeId('https://evil.example/watch?v=dQw4w9WgXcQ'),null);});
 test('portable config preserves unicode and caps unsafe layout values',()=>{const s=cleanConfig({...defaults,text:['커피\n£5','',''],columns:99,opacity:999,background:'red'});assert.equal(s.columns,3);assert.equal(s.opacity,100);assert.equal(s.background,defaults.background);assert.deepEqual(decodeConfig(encodeConfig(s)),s);assert.equal(decodeConfig('broken'),null);});
@@ -11,4 +11,25 @@ test('legacy altitude limits convert from feet and metric settings round-trip',(
  assert.equal(legacy.altitude,undefined);
  assert.equal(cleanConfig({altitudeMeters:1200,altitude:5000}).altitudeMeters,1200);
  assert.deepEqual(decodeConfig(encodeConfig(legacy)),legacy);
+});
+
+test('shadow thickness interpolates the original and wide silhouettes',()=>{
+ assert.equal(cleanConfig({}).thickness,50);
+ assert.equal(cleanConfig({thickness:150}).thickness,100);
+ const outlines=[0,50,100].map(value=>planeShape(value).outline);
+ assert.ok(outlines.every(outline=>!outline.includes('NaN')));
+ assert.ok(outlines[0].includes('L603 306'));
+ assert.ok(outlines[1].includes('L616.5 272'));
+ assert.ok(outlines[2].includes('L630 238'));
+});
+
+test('known aircraft types select distinct silhouettes, with a generic fallback',()=>{
+ const types=['B738','E190','B789','B744','A388','DH8D'];
+ const shapes=types.map(type=>planeShape(50,type));
+ assert.equal(new Set(shapes.map(shape=>shape.outline)).size,types.length);
+ assert.equal(shapes[2].engines.length,1);
+ assert.equal(shapes[3].engines.length,2);
+ assert.ok(shapes[5].engines[1][3]>shapes[5].engines[1][2]);
+ assert.deepEqual(planeShape(50,'unknown'),shapes[0]);
+ assert.notEqual(planeShape(0,'A388').outline,planeShape(100,'A388').outline);
 });
