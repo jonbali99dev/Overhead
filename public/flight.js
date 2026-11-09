@@ -8,16 +8,23 @@ export function inbound(a,route){
  const east=(AIRPORT.lon-a.lon)*Math.cos(a.lat*Math.PI/180),north=AIRPORT.lat-a.lat;
  return Math.sin(rad)*east+Math.cos(rad)*north>=0;
 }
+export function fliesRight(aircraft, route, config) {
+ if(config.crossingDirection==='heading'&&Number.isFinite(aircraft.track)){
+  const across=Math.sin((aircraft.track-config.wallBearing)*Math.PI/180);
+  if(Math.abs(across)>0.05)return across>0;
+ }
+ return inbound(aircraft,route);
+}
 export function youtubeId(input){
  try{const u=new URL(input);if(!['www.youtube.com','youtube.com','m.youtube.com','youtu.be','www.youtube-nocookie.com'].includes(u.hostname))return null;
  const id=u.hostname==='youtu.be'?u.pathname.slice(1).split('/')[0]:u.searchParams.get('v')||u.pathname.match(/^\/(?:embed|shorts|live)\/([^/]+)/)?.[1];
  return /^[\w-]{11}$/.test(id||'')?id:null;
  }catch{return null;}
 }
-export const defaults={version:3,lat:-33.912661,lon:151.166547,radius:0.9,altitudeMeters:1524,lead:15,duration:20,opacity:80,blur:10,thickness:50,planeSize:100,planeSizes:{},aspect:'3:4',source:'document',columns:1,gap:6,padding:9,fontSize:5,lineHeight:1.5,align:'left',color:'#262722',background:'#f2f0e8',backgroundType:'solid',youtube:'',mediaId:'',mediaName:'',text:['Sample Coffee\n\nCoffee\n\nMarrickville','',''],live:false};
+export const defaults={version:3,lat:-33.912661,lon:151.166547,radius:0.9,offsetKm:0,offsetBearing:67.5,wallBearing:67.5,crossingDirection:'flight',altitudeMeters:1524,lead:15,duration:20,opacity:80,blur:10,thickness:50,planeSize:100,planeSizes:{},aircraftSizes:{},aspect:'3:4',source:'document',columns:1,gap:6,padding:9,fontSize:5,lineHeight:1.5,align:'left',color:'#262722',background:'#f2f0e8',backgroundType:'solid',youtube:'',mediaId:'',mediaName:'',text:['Sample Coffee\n\nCoffee\n\nMarrickville','',''],live:false};
 export function cleanConfig(raw={}){
  const s={...defaults};
- for(const [key,min,max] of [['lat',-85,85],['lon',-180,180],['radius',.2,5],['lead',0,60],['duration',8,45],['opacity',0,100],['blur',0,40],['thickness',0,100],['planeSize',60,150],['columns',1,3],['gap',0,20],['padding',0,25],['fontSize',1,12],['lineHeight',.8,3]])if(Number.isFinite(Number(raw[key])))s[key]=Math.max(min,Math.min(max,Number(raw[key])));
+ for(const [key,min,max] of [['lat',-85,85],['lon',-180,180],['radius',.2,5],['offsetKm',0,5],['offsetBearing',0,360],['wallBearing',0,360],['lead',0,60],['duration',8,45],['opacity',0,100],['blur',0,40],['thickness',0,100],['planeSize',60,150],['columns',1,3],['gap',0,20],['padding',0,25],['fontSize',1,12],['lineHeight',.8,3]])if(Number.isFinite(Number(raw[key])))s[key]=Math.max(min,Math.min(max,Number(raw[key])));
  const altitudeMeters = raw.altitudeMeters ?? (
   Number.isFinite(Number(raw.altitude)) ? metresFromFeet(Number(raw.altitude)) : defaults.altitudeMeters
  );
@@ -31,8 +38,15 @@ export function cleanConfig(raw={}){
    s.planeSizes[key]=Math.max(60,Math.min(150,size));
   }
  }
+ s.aircraftSizes={};
+ for(const [type,size] of Object.entries(raw.aircraftSizes ?? {})){
+  const code=aircraftModelCode(type);
+  if(code&&typeof size==='number'&&Number.isFinite(size)){
+   s.aircraftSizes[code]=Math.max(60,Math.min(150,size));
+  }
+ }
  s.columns=Math.round(s.columns);
- for(const [key,values]of [['aspect',['3:4','4:3','16:9','fill']],['source',['document','sample']],['align',['left','center','right']],['backgroundType',['solid','youtube','upload']]])if(values.includes(raw[key]))s[key]=raw[key];
+ for(const [key,values]of [['crossingDirection',['flight','heading']],['aspect',['3:4','4:3','16:9','fill']],['source',['document','sample']],['align',['left','center','right']],['backgroundType',['solid','youtube','upload']]])if(values.includes(raw[key]))s[key]=raw[key];
  for(const key of ['color','background'])if(/^#[a-f0-9]{6}$/i.test(raw[key]||''))s[key]=raw[key];
  s.text=Array.from({length:3},(_,i)=>String(raw.text?.[i]??defaults.text[i]).slice(0,20000));
  s.youtube=typeof raw.youtube==='string'?raw.youtube.slice(0,1000):'';
@@ -91,8 +105,14 @@ export function silhouetteKey(type) {
  return 'narrowbody';
 }
 
+export function aircraftModelCode(type) {
+ const code=typeof type==='string'?type.trim().toUpperCase():'';
+ return /^[A-Z0-9]{2,4}$/.test(code)?code:'';
+}
+
 export function planeSizeFor(config, aircraftType) {
- return config.planeSizes[silhouetteKey(aircraftType)] ?? config.planeSize;
+ return config.aircraftSizes?.[aircraftModelCode(aircraftType)] ??
+  config.planeSizes?.[silhouetteKey(aircraftType)] ?? config.planeSize;
 }
 
 export function planeShape(thickness, aircraftType) {

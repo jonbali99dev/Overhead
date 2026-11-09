@@ -9,3 +9,17 @@ test('metric altitude limit matches the corresponding feed reading',()=>{
  assert.equal(candidates([{...a,alt_baro:5000}],s).length,1);
  assert.equal(candidates([{...a,alt_baro:5001}],s).length,0);
 });
+
+test('trigger offset shifts eligibility while distance and direction stay relative to the venue',()=>{
+ const site={...s,radius:.9};
+ const flight={...a,lat:.01};
+ assert.equal(candidates([flight],site).length,0);
+ const [match]=candidates([flight],{...site,offsetKm:.5,offsetBearing:0});
+ assert.ok(match.closestDistance>1);
+ assert.equal(match.closestDirection,'north');
+ assert.equal(candidates([flight],{...site,offsetKm:.5,offsetBearing:180}).length,0);
+ assert.equal(closestApproach({...a,lat:-.005},site).closestDirection,'south');
+ assert.equal(closestApproach({...a,lat:-.005,lon:.005,track:0},site).closestDirection,'east');
+ assert.equal(closestApproach({...a,lat:-.005,lon:-.005,track:0},site).closestDirection,'west');
+ assert.equal(closestApproach(a,site).closestDirection,'overhead');
+});

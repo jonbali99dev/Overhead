@@ -1,4 +1,4 @@
-import {test} from 'node:test';import assert from 'node:assert/strict';import {inbound,youtubeId,cleanConfig,encodeConfig,decodeConfig,defaults,planeShape,planeSizeFor} from '../public/flight.js';import {normalizeRoute} from '../lib/routes.js';
+import {test} from 'node:test';import assert from 'node:assert/strict';import {inbound,youtubeId,cleanConfig,encodeConfig,decodeConfig,defaults,planeShape,planeSizeFor,fliesRight} from '../public/flight.js';import {normalizeRoute} from '../lib/routes.js';
 test('east facing display: route takes priority, with geometric fallback',()=>{const a={lat:-33.912661,lon:151.166547,track:160};assert.equal(inbound(a),true);assert.equal(inbound({...a,track:340}),false);assert.equal(inbound(a,{originCode:'SYD'}),false);assert.equal(inbound({...a,track:340},{destinationCode:'YSSY'}),true);});
 test('youtube accepts only supported hosts and valid video IDs',()=>{assert.equal(youtubeId('https://youtu.be/dQw4w9WgXcQ?t=20'),'dQw4w9WgXcQ');assert.equal(youtubeId('https://www.youtube.com/watch?v=dQw4w9WgXcQ'),'dQw4w9WgXcQ');assert.equal(youtubeId('https://evil.example/watch?v=dQw4w9WgXcQ'),null);});
 test('portable config preserves unicode and caps unsafe layout values',()=>{const s=cleanConfig({...defaults,text:['커피\n£5','',''],columns:99,opacity:999,background:'red'});assert.equal(s.columns,3);assert.equal(s.opacity,100);assert.equal(s.background,defaults.background);assert.deepEqual(decodeConfig(encodeConfig(s)),s);assert.equal(decodeConfig('broken'),null);});
@@ -42,4 +42,24 @@ test('silhouette sizes override the overall size and survive share links',()=>{
  assert.equal(planeSizeFor(config,'B738'),90);
  assert.equal(planeSizeFor(cleanConfig({}),'B738'),100);
  assert.deepEqual(decodeConfig(encodeConfig(config)),config);
+});
+
+test('model sizes are independent even when aircraft share a silhouette',()=>{
+ const config=cleanConfig({planeSize:90,planeSizes:{widebody:110},aircraftSizes:{b789:125,A359:75,B788:900,'invalid type':75}});
+ const shared=decodeConfig(encodeConfig(config));
+ assert.deepEqual(shared.aircraftSizes,{B789:125,A359:75,B788:150});
+ assert.equal(planeSizeFor(shared,'B789'),125);
+ assert.equal(planeSizeFor(shared,'A359'),75);
+ assert.equal(planeSizeFor(shared,'B77W'),110);
+ assert.equal(planeSizeFor(shared,'B738'),90);
+});
+
+test('heading mode projects the track across the wall bearing',()=>{
+ const arrival={destinationCode:'SYD'};
+ const config=cleanConfig({crossingDirection:'heading'});
+ assert.equal(config.wallBearing,67.5);
+ assert.equal(fliesRight({track:160},arrival,config),true);
+ assert.equal(fliesRight({track:340},arrival,config),false);
+ assert.equal(fliesRight({track:67.5},arrival,config),true);
+ assert.equal(fliesRight({track:340},arrival,defaults),true);
 });
