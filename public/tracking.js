@@ -6,7 +6,9 @@ export function closestApproach(a, site) {
   const heading=a.track*Math.PI/180, speed=a.gs*1.852/3600;
   const vx=Math.sin(heading)*speed, vy=Math.cos(heading)*speed;
   const seconds=-(x*vx+y*vy)/(speed*speed);
-  return {seconds,distance:Math.hypot(x+vx*Math.max(0,seconds),y+vy*Math.max(0,seconds)),currentDistance:Math.hypot(x,y)};
+  const currentDistance=Math.hypot(x,y);
+  const closestDistance=Math.hypot(x+vx*seconds,y+vy*seconds);
+  return {seconds,distance:seconds<0?currentDistance:closestDistance,currentDistance,closestDistance};
 }
 export function candidates(aircraft, settings, now=Date.now()) {
  return aircraft.flatMap(a=>{

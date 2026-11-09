@@ -14,15 +14,22 @@ export function youtubeId(input){
  return /^[\w-]{11}$/.test(id||'')?id:null;
  }catch{return null;}
 }
-export const defaults={version:3,lat:-33.912661,lon:151.166547,radius:0.9,altitudeMeters:1524,lead:15,duration:20,opacity:80,blur:10,thickness:50,aspect:'3:4',source:'document',columns:1,gap:6,padding:9,fontSize:5,lineHeight:1.5,align:'left',color:'#262722',background:'#f2f0e8',backgroundType:'solid',youtube:'',mediaId:'',mediaName:'',text:['Sample Coffee\n\nCoffee\n\nMarrickville','',''],live:false};
+export const defaults={version:3,lat:-33.912661,lon:151.166547,radius:0.9,altitudeMeters:1524,lead:15,duration:20,opacity:80,blur:10,thickness:50,planeSize:100,planeSizes:{},aspect:'3:4',source:'document',columns:1,gap:6,padding:9,fontSize:5,lineHeight:1.5,align:'left',color:'#262722',background:'#f2f0e8',backgroundType:'solid',youtube:'',mediaId:'',mediaName:'',text:['Sample Coffee\n\nCoffee\n\nMarrickville','',''],live:false};
 export function cleanConfig(raw={}){
  const s={...defaults};
- for(const [key,min,max] of [['lat',-85,85],['lon',-180,180],['radius',.2,5],['lead',0,60],['duration',8,45],['opacity',0,100],['blur',0,40],['thickness',0,100],['columns',1,3],['gap',0,20],['padding',0,25],['fontSize',1,12],['lineHeight',.8,3]])if(Number.isFinite(Number(raw[key])))s[key]=Math.max(min,Math.min(max,Number(raw[key])));
+ for(const [key,min,max] of [['lat',-85,85],['lon',-180,180],['radius',.2,5],['lead',0,60],['duration',8,45],['opacity',0,100],['blur',0,40],['thickness',0,100],['planeSize',60,150],['columns',1,3],['gap',0,20],['padding',0,25],['fontSize',1,12],['lineHeight',.8,3]])if(Number.isFinite(Number(raw[key])))s[key]=Math.max(min,Math.min(max,Number(raw[key])));
  const altitudeMeters = raw.altitudeMeters ?? (
   Number.isFinite(Number(raw.altitude)) ? metresFromFeet(Number(raw.altitude)) : defaults.altitudeMeters
  );
  if (Number.isFinite(Number(altitudeMeters))) {
   s.altitudeMeters = Math.max(152.4, Math.min(4572, Number(altitudeMeters)));
+ }
+ s.planeSizes={};
+ for(const key of ['narrowbody',...Object.keys(profiles)]){
+  const size=raw.planeSizes?.[key];
+  if(typeof size==='number'&&Number.isFinite(size)){
+   s.planeSizes[key]=Math.max(60,Math.min(150,size));
+  }
  }
  s.columns=Math.round(s.columns);
  for(const [key,values]of [['aspect',['3:4','4:3','16:9','fill']],['source',['document','sample']],['align',['left','center','right']],['backgroundType',['solid','youtube','upload']]])if(values.includes(raw[key]))s[key]=raw[key];
@@ -74,20 +81,24 @@ const profiles = {
  }
 };
 
-function aircraftProfile(type) {
+export function silhouetteKey(type) {
  const code = typeof type === 'string' ? type.trim().toUpperCase() : '';
- if (code === 'A388') return profiles.jumbo;
- if (/^(B74|A34)/.test(code)) return profiles.fourEngine;
- if (/^(A30|A310|A33|A35|B76|B77|B78|MD11|DC10)/.test(code)) return profiles.widebody;
- if (/^(AT[47]|DH8|SF34|E120|JS[34]|F50|D228|D328)/.test(code)) return profiles.turboprop;
- if (/^(E1[3479]|E2[79]|CRJ|F70|F100|BCS)/.test(code)) return profiles.regional;
- return null;
+ if (code === 'A388') return 'jumbo';
+ if (/^(B74|A34)/.test(code)) return 'fourEngine';
+ if (/^(A30|A310|A33|A35|B76|B77|B78|MD11|DC10)/.test(code)) return 'widebody';
+ if (/^(AT[47]|DH8|SF34|E120|JS[34]|F50|D228|D328)/.test(code)) return 'turboprop';
+ if (/^(E1[3479]|E2[79]|CRJ|F70|F100|BCS)/.test(code)) return 'regional';
+ return 'narrowbody';
+}
+
+export function planeSizeFor(config, aircraftType) {
+ return config.planeSizes[silhouetteKey(aircraftType)] ?? config.planeSize;
 }
 
 export function planeShape(thickness, aircraftType) {
  const mix = thickness / 100;
  const blend = (slim, wide) => slim + (wide - slim) * mix;
- const profile = aircraftProfile(aircraftType);
+ const profile = profiles[silhouetteKey(aircraftType)];
  if (profile) {
   const {tailX, noseX, wing, tail, engines} = profile;
   const top = blend(profile.slimTop, profile.wideTop);

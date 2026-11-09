@@ -17,3 +17,10 @@
   border: 0;
   transform: translate(-50%, -50%) scale(var(--sample-scale, 1));
 }
+
+.plane-shadow {
+  scale: var(--plane-size, 1);
+}
+.flight-label {
+  transform: translate(-50%, -50%) scale(var(--plane-size, 1));
+}

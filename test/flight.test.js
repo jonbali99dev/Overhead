@@ -1,4 +1,4 @@
-import {test} from 'node:test';import assert from 'node:assert/strict';import {inbound,youtubeId,cleanConfig,encodeConfig,decodeConfig,defaults,planeShape} from '../public/flight.js';import {normalizeRoute} from '../lib/routes.js';
+import {test} from 'node:test';import assert from 'node:assert/strict';import {inbound,youtubeId,cleanConfig,encodeConfig,decodeConfig,defaults,planeShape,planeSizeFor} from '../public/flight.js';import {normalizeRoute} from '../lib/routes.js';
 test('east facing display: route takes priority, with geometric fallback',()=>{const a={lat:-33.912661,lon:151.166547,track:160};assert.equal(inbound(a),true);assert.equal(inbound({...a,track:340}),false);assert.equal(inbound(a,{originCode:'SYD'}),false);assert.equal(inbound({...a,track:340},{destinationCode:'YSSY'}),true);});
 test('youtube accepts only supported hosts and valid video IDs',()=>{assert.equal(youtubeId('https://youtu.be/dQw4w9WgXcQ?t=20'),'dQw4w9WgXcQ');assert.equal(youtubeId('https://www.youtube.com/watch?v=dQw4w9WgXcQ'),'dQw4w9WgXcQ');assert.equal(youtubeId('https://evil.example/watch?v=dQw4w9WgXcQ'),null);});
 test('portable config preserves unicode and caps unsafe layout values',()=>{const s=cleanConfig({...defaults,text:['커피\n£5','',''],columns:99,opacity:999,background:'red'});assert.equal(s.columns,3);assert.equal(s.opacity,100);assert.equal(s.background,defaults.background);assert.deepEqual(decodeConfig(encodeConfig(s)),s);assert.equal(decodeConfig('broken'),null);});
@@ -32,4 +32,14 @@ test('known aircraft types select distinct silhouettes, with a generic fallback'
  assert.ok(shapes[5].engines[1][3]>shapes[5].engines[1][2]);
  assert.deepEqual(planeShape(50,'unknown'),shapes[0]);
  assert.notEqual(planeShape(0,'A388').outline,planeShape(100,'A388').outline);
+});
+
+test('silhouette sizes override the overall size and survive share links',()=>{
+ const config=cleanConfig({planeSize:90,planeSizes:{widebody:125,jumbo:999,regional:null,unknown:120}});
+ assert.deepEqual(config.planeSizes,{widebody:125,jumbo:150});
+ assert.equal(planeSizeFor(config,'B789'),125);
+ assert.equal(planeSizeFor(config,'A359'),125);
+ assert.equal(planeSizeFor(config,'B738'),90);
+ assert.equal(planeSizeFor(cleanConfig({}),'B738'),100);
+ assert.deepEqual(decodeConfig(encodeConfig(config)),config);
 });
