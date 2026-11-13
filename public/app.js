@@ -1,5 +1,5 @@
-import {candidates,metresFromFeet} from './tracking.js?v=flight-info-layout';
-import {defaults,cleanConfig,encodeConfig,decodeConfig,inbound,youtubeId,planeShape,planeSizeFor,flightLabelLayout,aircraftModelCode,fliesRight,clockTimeZones} from './flight.js?v=flight-info-layout';
+import {candidates,metresFromFeet} from './tracking.js?v=route-heading-centre';
+import {defaults,cleanConfig,encodeConfig,decodeConfig,inbound,youtubeId,planeShape,planeSizeFor,flightLabelLayout,aircraftModelCode,fliesRight,clockTimeZones} from './flight.js?v=route-heading-centre';
 import {saveMedia,getMedia} from './media.js';
 const $=id=>document.getElementById(id),isProjector=document.body.classList.contains('projector'),KEY='overhead-display-v2';
 const SAMPLE_KEY='overhead-sample-display', DOCUMENT_KEY='overhead-document-display';
@@ -230,7 +230,9 @@ function updateFlightLabel(){
  }
  const heading=document.createElement('h2');
  heading.textContent=route?`${route.origin} → ${route.destination}`:callsign;
- label.replaceChildren(company,heading);
+ const details=document.createElement('div');
+ details.className='flight-details';
+ label.replaceChildren(company,heading,details);
  const rows=[
   ['flight-model',models[a.t]||a.t],
   ['flight-metric',Number.isFinite(a.alt_baro)?`Altitude ${Math.round(metresFromFeet(a.alt_baro)).toLocaleString('en-AU')} m`:null],
@@ -242,7 +244,7 @@ function updateFlightLabel(){
   const row=document.createElement('p');
   row.className=className;
   row.textContent=text;
-  label.append(row);
+  details.append(row);
  }
  const attribution=$('attribution');
  attribution.textContent=route?.source==='adsbdb'?'adsb.lol · ODbL · adsbdb.com':'adsb.lol · ODbL';

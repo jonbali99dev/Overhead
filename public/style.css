@@ -28,9 +28,12 @@
 
 .flight-label {
   line-height: 1.12;
+  display: grid;
+  height: 40cqw;
+  grid-template-rows: minmax(0, 1fr) auto minmax(0, 1fr);
 }
 .flight-label h2 {
-  margin: .55cqw 0 .75cqw;
+  margin: .65cqw 0;
   font-size: 6.6cqw;
   font-weight: 800;
   letter-spacing: -.04em;
@@ -40,7 +43,11 @@
 .flight-label p {
   margin: 0;
 }
+.flight-details {
+  align-self: start;
+}
 .flight-company {
+  align-self: end;
   display: flex;
   align-items: center;
   justify-content: center;

@@ -1,4 +1,4 @@
-import {aircraftShapes,aircraftLabelAnchors} from './aircraft-shapes.js?v=flight-info-layout';
+import {aircraftShapes,aircraftLabelAnchors} from './aircraft-shapes.js?v=route-heading-centre';
 import {metresFromFeet} from './tracking.js';
 
 const AIRPORT={lat:-33.9461,lon:151.1772};
