@@ -1,4 +1,4 @@
-import {aircraftShapes} from './aircraft-shapes.js?v=aircraft-svg';
+import {aircraftShapes,aircraftLabelAnchors} from './aircraft-shapes.js?v=flight-info-layout';
 import {metresFromFeet} from './tracking.js';
 
 const AIRPORT={lat:-33.9461,lon:151.1772};
@@ -24,10 +24,10 @@ export function youtubeId(input){
 }
 export const clockTimeZones=['UTC',...Intl.supportedValuesOf('timeZone')];
 
-export const defaults={version:3,lat:-33.912661,lon:151.166547,radius:0.9,offsetKm:0,offsetBearing:67.5,wallBearing:67.5,crossingDirection:'flight',altitudeMeters:1524,lead:15,duration:20,opacity:80,blur:10,thickness:50,planeSize:100,planeSizes:{},aircraftSizes:{},clockEnabled:false,clockBackground:false,clockColor:'#ffffff',clockShadow:true,clockTimeZone:'Australia/Sydney',clockCorner:'top-right',clockSize:4,aspect:'3:4',source:'document',columns:1,gap:6,padding:9,fontSize:5,lineHeight:1.5,align:'left',color:'#262722',background:'#f2f0e8',backgroundType:'solid',youtube:'',mediaId:'',mediaName:'',text:['Sample Coffee\n\nCoffee\n\nMarrickville','',''],live:false};
+export const defaults={version:3,lat:-33.912661,lon:151.166547,radius:0.9,offsetKm:0,offsetBearing:67.5,wallBearing:67.5,crossingDirection:'flight',altitudeMeters:1524,lead:15,duration:20,opacity:80,blur:10,thickness:50,planeSize:100,flightInfoScale:100,planeSizes:{},aircraftSizes:{},clockEnabled:false,clockBackground:false,clockColor:'#ffffff',clockShadow:true,clockTimeZone:'Australia/Sydney',clockCorner:'top-right',clockSize:4,aspect:'3:4',source:'document',columns:1,gap:6,padding:9,fontSize:5,lineHeight:1.5,align:'left',color:'#262722',background:'#f2f0e8',backgroundType:'solid',youtube:'',mediaId:'',mediaName:'',text:['Sample Coffee\n\nCoffee\n\nMarrickville','',''],live:false};
 export function cleanConfig(raw={}){
  const s={...defaults};
- for(const [key,min,max] of [['lat',-85,85],['lon',-180,180],['radius',.2,5],['offsetKm',0,5],['offsetBearing',0,360],['wallBearing',0,360],['lead',0,60],['duration',8,45],['opacity',0,100],['blur',0,40],['thickness',0,100],['planeSize',60,150],['columns',1,3],['gap',0,20],['padding',0,25],['fontSize',1,12],['clockSize',1,12],['lineHeight',.8,3]])if(Number.isFinite(Number(raw[key])))s[key]=Math.max(min,Math.min(max,Number(raw[key])));
+ for(const [key,min,max] of [['lat',-85,85],['lon',-180,180],['radius',.2,5],['offsetKm',0,5],['offsetBearing',0,360],['wallBearing',0,360],['lead',0,60],['duration',8,45],['opacity',0,100],['blur',0,40],['thickness',0,100],['planeSize',60,150],['flightInfoScale',40,160],['columns',1,3],['gap',0,20],['padding',0,25],['fontSize',1,12],['clockSize',1,12],['lineHeight',.8,3]])if(Number.isFinite(Number(raw[key])))s[key]=Math.max(min,Math.min(max,Number(raw[key])));
  const altitudeMeters = raw.altitudeMeters ?? (
   Number.isFinite(Number(raw.altitude)) ? metresFromFeet(Number(raw.altitude)) : defaults.altitudeMeters
  );
@@ -105,5 +105,14 @@ export function planeShape(thickness, aircraftType) {
   // Small contour expansion keeps the existing control without distorting
   // wingspan, engines, or the proportions of the fuselage.
   strokeWidth:Math.max(0,Math.min(100,Number(thickness)||0))*0.12
+ };
+}
+
+export function flightLabelLayout(config,aircraftType,right=true) {
+ const planeScale=planeSizeFor(config,aircraftType)/100;
+ const anchor=aircraftLabelAnchors[aircraftShapeCode(aircraftType)];
+ return {
+  left:50+(anchor-500)/10*planeScale*(right?1:-1),
+  scale:planeScale*(config.flightInfoScale??100)/100
  };
 }

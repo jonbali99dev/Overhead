@@ -71,3 +71,19 @@ test('clock settings survive projector links and reject unsupported values',()=>
  assert.equal(cleanConfig({clockCorner:'centre'}).clockCorner,'top-right');
  assert.equal(cleanConfig({clockSize:100}).clockSize,12);
 });
+
+test('flight info size is relative to model size and survives saved links',async()=>{
+ const {flightLabelLayout}=await import('../public/flight.js');
+ const config=cleanConfig({planeSize:100,flightInfoScale:80,aircraftSizes:{B738:150}});
+ const right=flightLabelLayout(config,'B738');
+ const left=flightLabelLayout(config,'B738',false);
+ assert.equal(right.scale,1.2);
+ assert.equal(right.left+left.left,100);
+ assert.ok(right.left>50);
+ assert.equal(decodeConfig(encodeConfig(config)).flightInfoScale,80);
+ assert.equal(cleanConfig({flightInfoScale:999}).flightInfoScale,160);
+ assert.equal(cleanConfig({}).flightInfoScale,100);
+ const changed=flightLabelLayout({...config,flightInfoScale:40},'B738');
+ assert.equal(changed.left,right.left);
+ assert.equal(changed.scale,0.6);
+});
