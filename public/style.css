@@ -98,3 +98,21 @@
 #save-settings {
   border-color: #6b7e55;
 }
+
+.display-clock {
+  position: absolute;
+  z-index: 3;
+  padding: .3em .5em;
+  border-radius: .35em;
+  background: #141812d9;
+  color: #fff;
+  line-height: 1;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+.display-clock[data-corner^="top"] { top: 2cqw; }
+.display-clock[data-corner^="bottom"] { bottom: 2cqw; }
+.display-clock[data-corner$="left"] { left: 2cqw; }
+.display-clock[data-corner$="right"] { right: 2cqw; }
+.display-clock[data-corner="bottom-right"] { bottom: 3.6cqw; }

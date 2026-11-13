@@ -63,3 +63,13 @@ test('heading mode projects the track across the wall bearing',()=>{
  assert.equal(fliesRight({track:67.5},arrival,config),true);
  assert.equal(fliesRight({track:340},arrival,defaults),true);
 });
+
+test('clock settings survive projector links and reject unsupported values',()=>{
+ const config=cleanConfig({clockEnabled:true,clockCorner:'bottom-left',clockSize:5.5});
+ const restored=decodeConfig(encodeConfig(config));
+ assert.equal(restored.clockEnabled,true);
+ assert.equal(restored.clockCorner,'bottom-left');
+ assert.equal(restored.clockSize,5.5);
+ assert.equal(cleanConfig({clockCorner:'centre'}).clockCorner,'top-right');
+ assert.equal(cleanConfig({clockSize:100}).clockSize,12);
+});

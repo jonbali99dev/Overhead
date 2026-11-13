@@ -1,24 +1,25 @@
-import {candidates,metresFromFeet} from './tracking.js?v=flight-layout';
-import {defaults,cleanConfig,encodeConfig,decodeConfig,inbound,youtubeId,planeShape,planeSizeFor,aircraftModelCode,fliesRight} from './flight.js?v=flight-layout';
+import {candidates,metresFromFeet} from './tracking.js?v=clock-tail';
+import {defaults,cleanConfig,encodeConfig,decodeConfig,inbound,youtubeId,planeShape,planeSizeFor,aircraftModelCode,fliesRight} from './flight.js?v=clock-tail';
 import {saveMedia,getMedia} from './media.js';
 const $=id=>document.getElementById(id),isProjector=document.body.classList.contains('projector'),KEY='overhead-display-v2';
-const SAMPLE_KEY='overhead-sample-display', REFRESH_KEY='overhead-refresh-screens';
+const SAMPLE_KEY='overhead-sample-display', DOCUMENT_KEY='overhead-document-display';
+const REFRESH_KEY='overhead-refresh-screens';
 function readSaved(key){
  try{return JSON.parse(localStorage.getItem(key));}catch{return null;}
 }
-let config=cleanConfig(readSaved(KEY)||defaults);
+function savedDisplay(source, legacy=readSaved(KEY)){
+ return readSaved(source==='sample'?SAMPLE_KEY:DOCUMENT_KEY) ||
+  (legacy?.source===source?legacy:null);
+}
+const saved=readSaved(KEY);
 const fixedSample=isProjector&&location.pathname.replace(/\/$/,'')==='/sample';
 const samplePreset=isProjector&&(fixedSample||new URLSearchParams(location.search).get('menu')==='sample');
 const linked=decodeConfig(location.hash);
-if(samplePreset){
- const savedSample=readSaved(SAMPLE_KEY);
- config=cleanConfig({
-  ...config,lat:defaults.lat,lon:defaults.lon,radius:defaults.radius,altitudeMeters:defaults.altitudeMeters,live:true,
-  ...(savedSample&&cleanConfig(savedSample)),...linked,source:'sample'
- });
-}else if(linked){
- config=linked;
+const source=samplePreset?'sample':linked?.source||saved?.source||'document';
+function displayConfig(source, settings){
+ return cleanConfig({live:source==='sample',...settings,source});
 }
+let config=displayConfig(source,linked||savedDisplay(source,saved));
 
 const sampleMenuUrl='https://sampleroastery.cargo.site/';
 const sampleWidth=1440,sampleHeight=1080;
@@ -34,7 +35,7 @@ function persist(){
  let saved=true;
  try{
   const settings=JSON.stringify(config);
-  if(config.source==='sample')localStorage.setItem(SAMPLE_KEY,settings);
+  localStorage.setItem(config.source==='sample'?SAMPLE_KEY:DOCUMENT_KEY,settings);
   localStorage.setItem(KEY,settings);
   notice('Saved in this browser');
  }catch{
@@ -106,15 +107,33 @@ function syncSizeControls(){
  $('silhouette-size-value').textContent=size;
 }
 
-function syncControls(){syncSizeControls();document.querySelectorAll('[data-setting]').forEach(el=>{el.setAttribute('aria-label',(el.type==='checkbox'?'Enable tracking':el.closest('label')?.childNodes[0]?.textContent.trim())||el.dataset.setting);const key=el.dataset.setting;
+function syncControls(){syncSizeControls();document.querySelectorAll('[data-setting]').forEach(el=>{el.setAttribute('aria-label',(el.type==='checkbox'?el.closest('label')?.textContent.trim():el.closest('label')?.childNodes[0]?.textContent.trim())||el.dataset.setting);const key=el.dataset.setting;
  if(key==='aspect')el.disabled=config.source==='sample';
  const value=key==='aspect'?displayAspect():config[key];if(el.type==='checkbox')el.checked=value;else el.value=value;});document.querySelectorAll('[data-output]').forEach(el=>el.textContent=config[el.dataset.output]);if($('youtube-url'))$('youtube-url').value=config.youtube;if($('media-status'))$('media-status').textContent=config.mediaName?`${config.mediaName} · this browser only`:'Stored on this device. Maximum 250 MB.';if($('youtube-controls'))$('youtube-controls').hidden=config.backgroundType!=='youtube';if($('upload-controls'))$('upload-controls').hidden=config.backgroundType!=='upload';}
-function render(rebuild=false){fit();renderDocument(rebuild);renderSampleMenu();renderBackground();syncControls();if($('open-projector'))$('open-projector').href=projectorUrl();}
+const clockFormat=new Intl.DateTimeFormat('en-AU',{
+ timeZone:'Australia/Sydney',hour:'2-digit',minute:'2-digit',hourCycle:'h23'
+});
+const clock=$('display-clock');
+let clockTimer;
+function updateClock(){
+ const now=new Date();
+ clock.textContent=clockFormat.format(now);
+ clock.dateTime=now.toISOString();
+ clockTimer=setTimeout(updateClock,60000-(now.getTime()%60000));
+}
+function renderClock(){
+ clock.hidden=!config.clockEnabled;
+ clock.dataset.corner=config.clockCorner;
+ clock.style.fontSize=`${config.clockSize}cqw`;
+ clearTimeout(clockTimer);
+ if(config.clockEnabled)updateClock();
+}
+function render(rebuild=false){fit();renderClock();renderDocument(rebuild);renderSampleMenu();renderBackground();syncControls();if($('open-projector'))$('open-projector').href=projectorUrl();}
 function receive(next){
- if(samplePreset&&next.source!=='sample')return;
+ if(isProjector&&next.source!==config.source)return;
  const previous=config;
  config=cleanConfig(next);
- if(isProjector&&!fixedSample)history.replaceState(null,'',`#${encodeConfig(config)}`);
+ if(isProjector&&(!fixedSample||location.hash))history.replaceState(null,'',`#${encodeConfig(config)}`);
  render(true);
  if(previous.live!==config.live||previous.lat!==config.lat||previous.lon!==config.lon)restartTracking();
  if(activeFlight && (
@@ -259,10 +278,14 @@ async function poll(run){if(!config.live||run!==liveGeneration)return;if(documen
 function restartTracking(){liveGeneration++;clearTimeout(liveTimer);feed=[];feedTime=0;failures=0;if(config.live){feedStatus('Connecting');poll(liveGeneration);}else feedStatus('Tracking off');}
 setInterval(()=>{if(!config.live||document.hidden||busy||Date.now()-lastFlight<45000||Date.now()-feedTime>25000)return;for(const [hex,t]of seen)if(Date.now()-t>1800000)seen.delete(hex);const a=candidates(feed.map(a=>({...a,observedAt:feedTime})),config).find(a=>!seen.has(a.hex));if(a){seen.set(a.hex,Date.now());const cached=routes.get(a.flight?.trim());const route=cached&&Date.now()-cached.time<600000?cached.value:null;fly(a,route,false);}},1000);
 if(!isProjector){
- document.querySelectorAll('[data-setting]').forEach(el=>el.addEventListener('input',()=>{if(el.type==='number'&&!el.checkValidity())return;const key=el.dataset.setting;const old=config;config=cleanConfig({...config,[key]:el.type==='checkbox'?el.checked:['range','number'].includes(el.type)?Number(el.value):el.value});render(key==='columns');persist();if(old.live!==config.live||old.lat!==config.lat||old.lon!==config.lon)restartTracking();if(frozen&&activeFlight){const f=activeFlight;fly(f.a,f.route,f.demo,true);}else if(activeFlight&&key==='planeSize'){updateShadow($('flyover').querySelector('.plane-shadow'),activeFlight.a.t);}}));
+ document.querySelectorAll('[data-setting]').forEach(el=>el.addEventListener('input',()=>{if(el.type==='number'&&!el.checkValidity())return;const key=el.dataset.setting;const old=config;
+ if(key==='source'){
+  const settings=savedDisplay(el.value);
+  config=displayConfig(el.value,settings||{...config,live:el.value==='sample'});
+ }else config=cleanConfig({...config,[key]:el.type==='checkbox'?el.checked:['range','number'].includes(el.type)?Number(el.value):el.value});render(key==='columns'||key==='source');persist();if(old.live!==config.live||old.lat!==config.lat||old.lon!==config.lon)restartTracking();if(frozen&&activeFlight){const f=activeFlight;fly(f.a,f.route,f.demo,true);}else if(activeFlight&&key==='planeSize'){updateShadow($('flyover').querySelector('.plane-shadow'),activeFlight.a.t);}}));
  $('apply-youtube').onclick=()=>{const url=$('youtube-url').value;if(!youtubeId(url)){notice('Enter a valid YouTube video link.',true);return;}config.youtube=url;config.backgroundType='youtube';render();persist();};
  $('media-upload').onchange=async e=>{const file=e.target.files?.[0];if(!file)return;if(!/^(video|image)\//.test(file.type)){notice('Choose a video or image.',true);return;}if(file.size>250*1024*1024){notice('Choose a file under 250 MB.',true);return;}notice('Saving background');try{const id=await saveMedia(file);config.mediaId=id;config.mediaName=file.name;config.backgroundType='upload';render();persist();}catch{notice('Could not store file. Try a smaller video or allow browser storage.',true);}e.target.value='';};
- $('copy-link').onclick=async()=>{try{await navigator.clipboard.writeText(projectorUrl());notice('Projector link copied');}catch{notice('Open projector, then copy its address.',true);}};
+ $('copy-link').onclick=async()=>{try{await navigator.clipboard.writeText(config.source==='sample'?`${projectorUrl()}#${encodeConfig(config)}`:projectorUrl());notice('Projector link copied');}catch{notice('Open projector, then copy its address.',true);}};
  let toastTimer;
  function showToast(message){
   const toast=$('save-toast');
