@@ -13,25 +13,19 @@ test('legacy altitude limits convert from feet and metric settings round-trip',(
  assert.deepEqual(decodeConfig(encodeConfig(legacy)),legacy);
 });
 
-test('shadow thickness interpolates the original and wide silhouettes',()=>{
- assert.equal(cleanConfig({}).thickness,50);
- assert.equal(cleanConfig({thickness:150}).thickness,100);
- const outlines=[0,50,100].map(value=>planeShape(value).outline);
- assert.ok(outlines.every(outline=>!outline.includes('NaN')));
- assert.ok(outlines[0].includes('L603 306'));
- assert.ok(outlines[1].includes('L616.5 272'));
- assert.ok(outlines[2].includes('L630 238'));
-});
-
-test('known aircraft types select distinct silhouettes, with a generic fallback',()=>{
- const types=['B738','E190','B789','B744','A388','DH8D'];
+test('filled aircraft contours are model specific and thickness preserves geometry',()=>{
+ const types=['B738','A320','B789','B744','A388','DH8D','SF34','BCS3'];
  const shapes=types.map(type=>planeShape(50,type));
  assert.equal(new Set(shapes.map(shape=>shape.outline)).size,types.length);
- assert.equal(shapes[2].engines.length,1);
- assert.equal(shapes[3].engines.length,2);
- assert.ok(shapes[5].engines[1][3]>shapes[5].engines[1][2]);
+ for(const type of types){
+  assert.equal(planeShape(0,type).outline,planeShape(100,type).outline);
+  assert.equal(planeShape(100,type).strokeWidth,12);
+  assert.ok(!planeShape(50,type).outline.includes('NaN'));
+ }
  assert.deepEqual(planeShape(50,'unknown'),shapes[0]);
- assert.notEqual(planeShape(0,'A388').outline,planeShape(100,'A388').outline);
+ assert.equal(planeShape(50,' at76 ').code,'AT75');
+ assert.equal(planeShape(50,'E190').code,'E195');
+ assert.equal(planeShape(50,'A21N').code,'A21N');
 });
 
 test('silhouette sizes override the overall size and survive share links',()=>{

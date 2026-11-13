@@ -1,5 +1,5 @@
-import {candidates,metresFromFeet} from './tracking.js?v=aircraft-tail';
-import {defaults,cleanConfig,encodeConfig,decodeConfig,inbound,youtubeId,planeShape,planeSizeFor,aircraftModelCode,fliesRight,clockTimeZones} from './flight.js?v=aircraft-tail';
+import {candidates,metresFromFeet} from './tracking.js?v=aircraft-svg';
+import {defaults,cleanConfig,encodeConfig,decodeConfig,inbound,youtubeId,planeShape,planeSizeFor,aircraftModelCode,fliesRight,clockTimeZones} from './flight.js?v=aircraft-svg';
 import {saveMedia,getMedia} from './media.js';
 const $=id=>document.getElementById(id),isProjector=document.body.classList.contains('projector'),KEY='overhead-display-v2';
 const SAMPLE_KEY='overhead-sample-display', DOCUMENT_KEY='overhead-document-display';
@@ -165,30 +165,15 @@ function updateShadow(shadow, aircraftType){
  shadow.parentElement.style.setProperty('--plane-size',planeSizeFor(config,aircraftType)/100);
  shadow.style.opacity=config.opacity/100;
  shadow.querySelector('feGaussianBlur').setAttribute('stdDeviation',config.blur);
- shadow.querySelector('[data-fuselage]').setAttribute('d',shape.outline);
- for(const part of ['wing','tail']){
-  shadow.querySelectorAll(`[data-${part}]`).forEach(path=>path.setAttribute('d',shape[part]));
- }
- shadow.querySelectorAll('rect').forEach((engine,index)=>{
-  const dimensions=shape.engines[Math.floor(index/2)];
-  if(!dimensions){
-   engine.setAttribute('width',0);
-   return;
-  }
-  const [x,y,width,height,rx]=dimensions;
-  engine.setAttribute('x',x);
-  engine.setAttribute('y',index%2===0?y:680-y-height);
-  engine.setAttribute('width',width);
-  engine.setAttribute('height',height);
-  engine.setAttribute('rx',rx);
- });
+ const contour=shadow.querySelector('[data-aircraft]');
+ contour.setAttribute('d',shape.outline);
+ contour.setAttribute('stroke-width',shape.strokeWidth);
+ shadow.setAttribute('aria-label',`${aircraftModelCode(aircraftType)||'Generic'} aircraft shadow`);
 }
 
-const shadowMarkup=`<svg class="plane-shadow" viewBox="0 0 1000 680" preserveAspectRatio="none" aria-label="Aircraft shadow" role="img">
+const shadowMarkup=`<svg class="plane-shadow" viewBox="0 0 1000 680" preserveAspectRatio="xMidYMid meet" aria-label="Aircraft shadow" role="img">
  <defs><filter id="soft-shadow" x="-30%" y="-30%" width="160%" height="160%" color-interpolation-filters="sRGB"><feGaussianBlur/></filter></defs>
- <path data-wing/><path data-wing transform="translate(0 680) scale(1 -1)"/>
- <path data-tail/><path data-tail transform="translate(0 680) scale(1 -1)"/>
- <path data-fuselage/><rect/><rect/><rect/><rect/>
+ <path data-aircraft stroke="#141812" stroke-linejoin="round"/>
 </svg>`;
 function stopFlight(){activeAnimation?.cancel();activeAnimation=null;activeFlight=null;busy=false;frozen=false;$('flyover').hidden=true;$('attribution').hidden=true;if($('freeze'))$('freeze').textContent='Freeze at centre';}
 function fly(a,route,demo=false,freeze=false){

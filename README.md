@@ -22,3 +22,17 @@ Routes use adsb.lol's inferred route endpoint, based on VRS standing data. Only 
 ## Development and deployment
 Node 22+: `npm run dev`, http://localhost:3000. No dependencies. `npm test` and `npm run build`.
 GitHub jonbali99dev/Overhead, main deploys to Vercel overhead-flight. Framework Other; output public; Node API functions in api/. No environment variables. Hobby is for personal noncommercial use; review hosting/data terms before a permanent commercial deployment. Project protection is managed by Vercel.
+
+## Aircraft silhouettes
+
+The shadow uses solid, model-specific contours adapted from
+[RexKramer1/AircraftShapesSVG](https://github.com/RexKramer1/AircraftShapesSVG).
+81 SVGs live in `public/aircraft/`; `public/aircraft-shapes.js` contains the
+same contours for synchronous rendering. Popular missing variants resolve
+to documented approximations in `aircraftShapeAliases` in `public/flight.js`.
+The SVGs preserve proportions, omit internal accents, and remove narrow rear
+fin projections. Thickness now adds a small contour expansion.
+
+See [asset attribution and modifications](public/aircraft/NOTICE.md) and
+[GPL-3.0 license](public/aircraft/LICENSE). To regenerate, install Python
+`svgpathtools` and run `python scripts/generate-aircraft.py /path/to/AircraftShapesSVG`.
