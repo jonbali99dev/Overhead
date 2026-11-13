@@ -1,5 +1,5 @@
-import {candidates,metresFromFeet} from './tracking.js?v=clock-options';
-import {defaults,cleanConfig,encodeConfig,decodeConfig,inbound,youtubeId,planeShape,planeSizeFor,aircraftModelCode,fliesRight,clockTimeZones} from './flight.js?v=clock-options';
+import {candidates,metresFromFeet} from './tracking.js?v=clock-colour';
+import {defaults,cleanConfig,encodeConfig,decodeConfig,inbound,youtubeId,planeShape,planeSizeFor,aircraftModelCode,fliesRight,clockTimeZones} from './flight.js?v=clock-colour';
 import {saveMedia,getMedia} from './media.js';
 const $=id=>document.getElementById(id),isProjector=document.body.classList.contains('projector'),KEY='overhead-display-v2';
 const SAMPLE_KEY='overhead-sample-display', DOCUMENT_KEY='overhead-document-display';
@@ -127,6 +127,8 @@ function updateClock(){
 function renderClock(){
  clock.hidden=!config.clockEnabled;
  clock.classList.toggle('has-background',config.clockBackground);
+ clock.classList.toggle('has-text-shadow',config.clockShadow);
+ clock.style.color=config.clockColor;
  clock.dataset.corner=config.clockCorner;
  clock.style.fontSize=`${config.clockSize}cqw`;
  clearTimeout(clockTimer);
