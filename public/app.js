@@ -1,5 +1,5 @@
-import {candidates,metresFromFeet} from './tracking.js?v=aircraft-svg';
-import {defaults,cleanConfig,encodeConfig,decodeConfig,inbound,youtubeId,planeShape,planeSizeFor,aircraftModelCode,fliesRight,clockTimeZones} from './flight.js?v=aircraft-svg';
+import {candidates,metresFromFeet} from './tracking.js?v=flight-info-layout';
+import {defaults,cleanConfig,encodeConfig,decodeConfig,inbound,youtubeId,planeShape,planeSizeFor,flightLabelLayout,aircraftModelCode,fliesRight,clockTimeZones} from './flight.js?v=flight-info-layout';
 import {saveMedia,getMedia} from './media.js';
 const $=id=>document.getElementById(id),isProjector=document.body.classList.contains('projector'),KEY='overhead-display-v2';
 const SAMPLE_KEY='overhead-sample-display', DOCUMENT_KEY='overhead-document-display';
@@ -150,7 +150,7 @@ function receive(next){
  render(true);
  if(previous.live!==config.live||previous.lat!==config.lat||previous.lon!==config.lon)restartTracking();
  if(activeFlight && (
-  previous.opacity!==config.opacity || previous.blur!==config.blur || previous.thickness!==config.thickness ||
+  previous.flightInfoScale!==config.flightInfoScale || previous.opacity!==config.opacity || previous.blur!==config.blur || previous.thickness!==config.thickness ||
   planeSizeFor(previous,activeFlight.a.t)!==planeSizeFor(config,activeFlight.a.t)
  )){
   updateShadow($('flyover').querySelector('.plane-shadow'),activeFlight.a.t);
@@ -163,6 +163,9 @@ window.addEventListener('resize',fit);new ResizeObserver(fit).observe(isProjecto
 function updateShadow(shadow, aircraftType){
  const shape=planeShape(config.thickness,aircraftType);
  shadow.parentElement.style.setProperty('--plane-size',planeSizeFor(config,aircraftType)/100);
+ const layout=flightLabelLayout(config,aircraftType,!shadow.classList.contains('reverse'));
+ shadow.parentElement.style.setProperty('--flight-label-left',`${layout.left}%`);
+ shadow.parentElement.style.setProperty('--flight-label-scale',layout.scale);
  shadow.style.opacity=config.opacity/100;
  shadow.querySelector('feGaussianBlur').setAttribute('stdDeviation',config.blur);
  const contour=shadow.querySelector('[data-aircraft]');
@@ -177,7 +180,7 @@ const shadowMarkup=`<svg class="plane-shadow" viewBox="0 0 1000 680" preserveAsp
 </svg>`;
 function stopFlight(){activeAnimation?.cancel();activeAnimation=null;activeFlight=null;busy=false;frozen=false;$('flyover').hidden=true;$('attribution').hidden=true;if($('freeze'))$('freeze').textContent='Freeze at centre';}
 function fly(a,route,demo=false,freeze=false){
- stopFlight();busy=true;lastFlight=Date.now();const layer=$('flyover');layer.replaceChildren();layer.hidden=false;const group=document.createElement('div');group.className='flying-group';group.innerHTML=shadowMarkup;const shadow=group.querySelector('svg');updateShadow(shadow,a.t);const right=fliesRight(a,route,config);shadow.classList.toggle('reverse',!right);
+ stopFlight();busy=true;lastFlight=Date.now();const layer=$('flyover');layer.replaceChildren();layer.hidden=false;const group=document.createElement('div');group.className='flying-group';group.innerHTML=shadowMarkup;const shadow=group.querySelector('svg');const right=fliesRight(a,route,config);shadow.classList.toggle('reverse',!right);updateShadow(shadow,a.t);
  const label=document.createElement('div');
  label.className='flight-label';
  group.append(label);
@@ -280,7 +283,7 @@ if(!isProjector){
  if(key==='source'){
   const settings=savedDisplay(el.value);
   config=displayConfig(el.value,settings||{...config,live:el.value==='sample'});
- }else config=cleanConfig({...config,[key]:el.type==='checkbox'?el.checked:['range','number'].includes(el.type)?Number(el.value):el.value});render(key==='columns'||key==='source');persist();if(old.live!==config.live||old.lat!==config.lat||old.lon!==config.lon)restartTracking();if(frozen&&activeFlight){const f=activeFlight;fly(f.a,f.route,f.demo,true);}else if(activeFlight&&key==='planeSize'){updateShadow($('flyover').querySelector('.plane-shadow'),activeFlight.a.t);}}));
+ }else config=cleanConfig({...config,[key]:el.type==='checkbox'?el.checked:['range','number'].includes(el.type)?Number(el.value):el.value});render(key==='columns'||key==='source');persist();if(old.live!==config.live||old.lat!==config.lat||old.lon!==config.lon)restartTracking();if(frozen&&activeFlight){const f=activeFlight;fly(f.a,f.route,f.demo,true);}else if(activeFlight&&['planeSize','flightInfoScale','opacity','blur','thickness'].includes(key)){updateShadow($('flyover').querySelector('.plane-shadow'),activeFlight.a.t);}}));
  $('apply-youtube').onclick=()=>{const url=$('youtube-url').value;if(!youtubeId(url)){notice('Enter a valid YouTube video link.',true);return;}config.youtube=url;config.backgroundType='youtube';render();persist();};
  $('media-upload').onchange=async e=>{const file=e.target.files?.[0];if(!file)return;if(!/^(video|image)\//.test(file.type)){notice('Choose a video or image.',true);return;}if(file.size>250*1024*1024){notice('Choose a file under 250 MB.',true);return;}notice('Saving background');try{const id=await saveMedia(file);config.mediaId=id;config.mediaName=file.name;config.backgroundType='upload';render();persist();}catch{notice('Could not store file. Try a smaller video or allow browser storage.',true);}e.target.value='';};
  $('copy-link').onclick=async()=>{try{await navigator.clipboard.writeText(config.source==='sample'?`${projectorUrl()}#${encodeConfig(config)}`:projectorUrl());notice('Projector link copied');}catch{notice('Open projector, then copy its address.',true);}};
