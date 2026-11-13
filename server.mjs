@@ -15,5 +15,5 @@ http.createServer(async(req,res)=>{
  const pages={'/':'/index.html','/sample':'/projector.html','/projector':'/projector.html'};
  const path=resolve(root,'.'+(pages[url.pathname]??decodeURIComponent(url.pathname)));
  if(!path.startsWith(root+'/')){res.writeHead(403);return res.end();}
- try{const bytes=await readFile(path);res.setHeader('Content-Type',({'.html':'text/html','.js':'text/javascript','.css':'text/css'})[extname(path)]||'application/octet-stream');res.end(bytes);}catch{res.writeHead(404);res.end('Not found');}
+ try{const bytes=await readFile(path);res.setHeader('Content-Type',({'.html':'text/html','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml'})[extname(path)]||'application/octet-stream');res.end(bytes);}catch{res.writeHead(404);res.end('Not found');}
 }).listen(Number(process.env.PORT)||Number(process.argv[process.argv.indexOf('--port')+1])||3000,'0.0.0.0');
