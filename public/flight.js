@@ -62,8 +62,8 @@ export function encodeConfig(s){const bytes=new TextEncoder().encode(JSON.string
 export function decodeConfig(hash){try{return cleanConfig(JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(hash.replace(/^#/,'')),x=>x.charCodeAt(0)))));}catch{return null;}}
 
 
-const slimOutline = 'M980 340 C972 324 936 315 885 312 L603 306 L364 31 Q352 18 334 18 L294 18 L421 307 L191 317 L88 223 L45 223 Q76 332 66 340 Q76 348 87 351 L45 457 L88 457 L191 363 L421 373 L294 662 L334 662 Q352 662 364 649 L603 374 L885 368 C936 365 972 356 980 340 Z';
-const wideOutline = 'M980 340 C980 287 924 238 832 238 L630 238 L385 37 Q367 20 349 20 L306 20 L411 238 L237 238 L101 151 L50 151 Q84 331 69 340 Q84 349 103 377 L50 529 L101 529 L237 442 L411 442 L306 660 L349 660 Q367 660 385 643 L630 442 L832 442 C924 442 980 393 980 340 Z';
+const slimOutline = 'M980 340 C972 324 936 315 885 312 L603 306 L364 31 Q352 18 334 18 L294 18 L421 307 L191 317 L88 223 L45 223 L103 329 Q108 335 108 340 Q108 345 103 351 L45 457 L88 457 L191 363 L421 373 L294 662 L334 662 Q352 662 364 649 L603 374 L885 368 C936 365 972 356 980 340 Z';
+const wideOutline = 'M980 340 C980 287 924 238 832 238 L630 238 L385 37 Q367 20 349 20 L306 20 L411 238 L237 238 L101 151 L50 151 L118 315 Q125 329 125 340 Q125 351 118 365 L50 529 L101 529 L237 442 L411 442 L306 660 L349 660 Q367 660 385 643 L630 442 L832 442 C924 442 980 393 980 340 Z';
 const wideCoordinates = wideOutline.match(/\d+/g).map(Number);
 
 // Profiles share the same canvas so the flight label stays centred.
@@ -130,8 +130,10 @@ export function planeShape(thickness, aircraftType) {
   const bottom = 680 - top;
   const noseCurve = noseX - 125;
   const tailCurve = tailX + 165;
+  // Tuck the rear fuselage into the stabiliser roots, with no separate fin.
+  const tailTip = tailX + 68;
   return {
-   outline: `M${noseX} 340 C${noseX} ${top} ${noseCurve} ${top} ${noseCurve} ${top} L${tailCurve} ${top} C${tailX + 80} ${top} ${tailX + 34} 329 ${tailX + 24} 340 C${tailX + 34} 351 ${tailX + 80} ${bottom} ${tailCurve} ${bottom} L${noseCurve} ${bottom} C${noseCurve} ${bottom} ${noseX} ${bottom} ${noseX} 340 Z`,
+   outline: `M${noseX} 340 C${noseX} ${top} ${noseCurve} ${top} ${noseCurve} ${top} L${tailCurve} ${top} C${tailX + 80} ${top} ${tailTip} 320 ${tailTip} 340 C${tailTip} 360 ${tailX + 80} ${bottom} ${tailCurve} ${bottom} L${noseCurve} ${bottom} C${noseCurve} ${bottom} ${noseX} ${bottom} ${noseX} 340 Z`,
    wing, tail, engines
   };
  }

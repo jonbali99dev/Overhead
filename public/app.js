@@ -1,5 +1,5 @@
-import {candidates,metresFromFeet} from './tracking.js?v=clock-colour';
-import {defaults,cleanConfig,encodeConfig,decodeConfig,inbound,youtubeId,planeShape,planeSizeFor,aircraftModelCode,fliesRight,clockTimeZones} from './flight.js?v=clock-colour';
+import {candidates,metresFromFeet} from './tracking.js?v=aircraft-tail';
+import {defaults,cleanConfig,encodeConfig,decodeConfig,inbound,youtubeId,planeShape,planeSizeFor,aircraftModelCode,fliesRight,clockTimeZones} from './flight.js?v=aircraft-tail';
 import {saveMedia,getMedia} from './media.js';
 const $=id=>document.getElementById(id),isProjector=document.body.classList.contains('projector'),KEY='overhead-display-v2';
 const SAMPLE_KEY='overhead-sample-display', DOCUMENT_KEY='overhead-document-display';
