@@ -104,13 +104,14 @@
   z-index: 3;
   padding: .3em .5em;
   border-radius: .35em;
-  background: #141812d9;
   color: #fff;
+  text-shadow: 0 1px 4px #000b;
   line-height: 1;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   pointer-events: none;
 }
+.display-clock.has-background { background: #141812d9; }
 .display-clock[data-corner^="top"] { top: 2cqw; }
 .display-clock[data-corner^="bottom"] { bottom: 2cqw; }
 .display-clock[data-corner$="left"] { left: 2cqw; }

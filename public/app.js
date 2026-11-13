@@ -1,5 +1,5 @@
-import {candidates,metresFromFeet} from './tracking.js?v=clock-tail';
-import {defaults,cleanConfig,encodeConfig,decodeConfig,inbound,youtubeId,planeShape,planeSizeFor,aircraftModelCode,fliesRight} from './flight.js?v=clock-tail';
+import {candidates,metresFromFeet} from './tracking.js?v=clock-options';
+import {defaults,cleanConfig,encodeConfig,decodeConfig,inbound,youtubeId,planeShape,planeSizeFor,aircraftModelCode,fliesRight,clockTimeZones} from './flight.js?v=clock-options';
 import {saveMedia,getMedia} from './media.js';
 const $=id=>document.getElementById(id),isProjector=document.body.classList.contains('projector'),KEY='overhead-display-v2';
 const SAMPLE_KEY='overhead-sample-display', DOCUMENT_KEY='overhead-document-display';
@@ -110,11 +110,14 @@ function syncSizeControls(){
 function syncControls(){syncSizeControls();document.querySelectorAll('[data-setting]').forEach(el=>{el.setAttribute('aria-label',(el.type==='checkbox'?el.closest('label')?.textContent.trim():el.closest('label')?.childNodes[0]?.textContent.trim())||el.dataset.setting);const key=el.dataset.setting;
  if(key==='aspect')el.disabled=config.source==='sample';
  const value=key==='aspect'?displayAspect():config[key];if(el.type==='checkbox')el.checked=value;else el.value=value;});document.querySelectorAll('[data-output]').forEach(el=>el.textContent=config[el.dataset.output]);if($('youtube-url'))$('youtube-url').value=config.youtube;if($('media-status'))$('media-status').textContent=config.mediaName?`${config.mediaName} · this browser only`:'Stored on this device. Maximum 250 MB.';if($('youtube-controls'))$('youtube-controls').hidden=config.backgroundType!=='youtube';if($('upload-controls'))$('upload-controls').hidden=config.backgroundType!=='upload';}
-const clockFormat=new Intl.DateTimeFormat('en-AU',{
- timeZone:'Australia/Sydney',hour:'2-digit',minute:'2-digit',hourCycle:'h23'
-});
 const clock=$('display-clock');
-let clockTimer;
+const clockZoneSelect=$('clock-time-zone');
+if(clockZoneSelect){
+ for(const zone of clockTimeZones){
+  clockZoneSelect.add(new Option(zone.replaceAll('_',' ').replaceAll('/',' / '),zone));
+ }
+}
+let clockTimer,clockFormat;
 function updateClock(){
  const now=new Date();
  clock.textContent=clockFormat.format(now);
@@ -123,10 +126,18 @@ function updateClock(){
 }
 function renderClock(){
  clock.hidden=!config.clockEnabled;
+ clock.classList.toggle('has-background',config.clockBackground);
  clock.dataset.corner=config.clockCorner;
  clock.style.fontSize=`${config.clockSize}cqw`;
  clearTimeout(clockTimer);
- if(config.clockEnabled)updateClock();
+ if(config.clockEnabled){
+  if(clockFormat?.resolvedOptions().timeZone!==config.clockTimeZone){
+   clockFormat=new Intl.DateTimeFormat('en-AU',{
+    timeZone:config.clockTimeZone,hour:'2-digit',minute:'2-digit',hourCycle:'h23'
+   });
+  }
+  updateClock();
+ }
 }
 function render(rebuild=false){fit();renderClock();renderDocument(rebuild);renderSampleMenu();renderBackground();syncControls();if($('open-projector'))$('open-projector').href=projectorUrl();}
 function receive(next){

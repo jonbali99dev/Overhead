@@ -21,7 +21,9 @@ export function youtubeId(input){
  return /^[\w-]{11}$/.test(id||'')?id:null;
  }catch{return null;}
 }
-export const defaults={version:3,lat:-33.912661,lon:151.166547,radius:0.9,offsetKm:0,offsetBearing:67.5,wallBearing:67.5,crossingDirection:'flight',altitudeMeters:1524,lead:15,duration:20,opacity:80,blur:10,thickness:50,planeSize:100,planeSizes:{},aircraftSizes:{},clockEnabled:false,clockCorner:'top-right',clockSize:4,aspect:'3:4',source:'document',columns:1,gap:6,padding:9,fontSize:5,lineHeight:1.5,align:'left',color:'#262722',background:'#f2f0e8',backgroundType:'solid',youtube:'',mediaId:'',mediaName:'',text:['Sample Coffee\n\nCoffee\n\nMarrickville','',''],live:false};
+export const clockTimeZones=['UTC',...Intl.supportedValuesOf('timeZone')];
+
+export const defaults={version:3,lat:-33.912661,lon:151.166547,radius:0.9,offsetKm:0,offsetBearing:67.5,wallBearing:67.5,crossingDirection:'flight',altitudeMeters:1524,lead:15,duration:20,opacity:80,blur:10,thickness:50,planeSize:100,planeSizes:{},aircraftSizes:{},clockEnabled:false,clockBackground:false,clockTimeZone:'Australia/Sydney',clockCorner:'top-right',clockSize:4,aspect:'3:4',source:'document',columns:1,gap:6,padding:9,fontSize:5,lineHeight:1.5,align:'left',color:'#262722',background:'#f2f0e8',backgroundType:'solid',youtube:'',mediaId:'',mediaName:'',text:['Sample Coffee\n\nCoffee\n\nMarrickville','',''],live:false};
 export function cleanConfig(raw={}){
  const s={...defaults};
  for(const [key,min,max] of [['lat',-85,85],['lon',-180,180],['radius',.2,5],['offsetKm',0,5],['offsetBearing',0,360],['wallBearing',0,360],['lead',0,60],['duration',8,45],['opacity',0,100],['blur',0,40],['thickness',0,100],['planeSize',60,150],['columns',1,3],['gap',0,20],['padding',0,25],['fontSize',1,12],['clockSize',1,12],['lineHeight',.8,3]])if(Number.isFinite(Number(raw[key])))s[key]=Math.max(min,Math.min(max,Number(raw[key])));
@@ -45,6 +47,8 @@ export function cleanConfig(raw={}){
    s.aircraftSizes[code]=Math.max(60,Math.min(150,size));
   }
  }
+ s.clockBackground=raw.clockBackground===true;
+ if(clockTimeZones.includes(raw.clockTimeZone))s.clockTimeZone=raw.clockTimeZone;
  s.columns=Math.round(s.columns);
  for(const [key,values]of [['clockCorner',['top-left','top-right','bottom-left','bottom-right']],['crossingDirection',['flight','heading']],['aspect',['3:4','4:3','16:9','fill']],['source',['document','sample']],['align',['left','center','right']],['backgroundType',['solid','youtube','upload']]])if(values.includes(raw[key]))s[key]=raw[key];
  for(const key of ['color','background'])if(/^#[a-f0-9]{6}$/i.test(raw[key]||''))s[key]=raw[key];

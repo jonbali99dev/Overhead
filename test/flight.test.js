@@ -65,11 +65,15 @@ test('heading mode projects the track across the wall bearing',()=>{
 });
 
 test('clock settings survive projector links and reject unsupported values',()=>{
- const config=cleanConfig({clockEnabled:true,clockCorner:'bottom-left',clockSize:5.5});
+ const config=cleanConfig({clockEnabled:true,clockCorner:'bottom-left',clockSize:5.5,clockBackground:true,clockTimeZone:'Asia/Singapore'});
  const restored=decodeConfig(encodeConfig(config));
  assert.equal(restored.clockEnabled,true);
  assert.equal(restored.clockCorner,'bottom-left');
  assert.equal(restored.clockSize,5.5);
+ assert.equal(restored.clockBackground,true);
+ assert.equal(restored.clockTimeZone,'Asia/Singapore');
+ assert.equal(cleanConfig({clockTimeZone:'invalid'}).clockTimeZone,'Australia/Sydney');
+ assert.equal(cleanConfig({}).clockBackground,false);
  assert.equal(cleanConfig({clockCorner:'centre'}).clockCorner,'top-right');
  assert.equal(cleanConfig({clockSize:100}).clockSize,12);
 });
