@@ -1,4 +1,4 @@
-import {candidates,metresFromFeet} from './tracking.js?v=route-heading-centre';
+import {candidates,metresFromFeet,liveAnimationTime,canStartLiveFlight} from './tracking.js?v=flight-timing-diagnostics';
 import {defaults,cleanConfig,encodeConfig,decodeConfig,inbound,youtubeId,planeShape,planeSizeFor,flightLabelLayout,aircraftModelCode,fliesRight,clockTimeZones} from './flight.js?v=route-heading-centre';
 import {saveMedia,getMedia} from './media.js';
 const $=id=>document.getElementById(id),isProjector=document.body.classList.contains('projector'),KEY='overhead-display-v2';
@@ -25,7 +25,34 @@ const sampleMenuUrl='https://sampleroastery.cargo.site/';
 const sampleWidth=1440,sampleHeight=1080;
 const displayAspect=()=>config.source==='sample'?'4:3':config.aspect;
 let channel;try{channel=new BroadcastChannel('overhead-display');}catch{}
-let mediaKey='',mediaUrl='',mediaVersion=0,activeAnimation=null,activeFlight=null,frozen=false,liveTimer,liveGeneration=0,feed=[],feedTime=0,failures=0,lastFlight=0,busy=false;
+let mediaKey='',mediaUrl='',mediaVersion=0,activeAnimation=null,activeFlight=null,frozen=false,liveTimer,liveGeneration=0,feed=[],feedTime=0,failures=0,busy=false;
+const DIAGNOSTICS_KEY='overhead-tracking-diagnostics';
+const diagnostics=Array.isArray(readSaved(DIAGNOSTICS_KEY))?readSaved(DIAGNOSTICS_KEY).slice(-2000):[];
+function saveDiagnostics(){
+ try{
+  const saved=readSaved(DIAGNOSTICS_KEY);
+  const entries=[...(Array.isArray(saved)?saved:[]),...diagnostics];
+  const merged=[...new Map(entries.map(entry=>[JSON.stringify(entry),entry])).values()]
+   .sort((a,b)=>String(a.time).localeCompare(String(b.time))).slice(-2000);
+  diagnostics.splice(0,diagnostics.length,...merged);
+  localStorage.setItem(DIAGNOSTICS_KEY,JSON.stringify(diagnostics));
+ }catch{}
+}
+setInterval(saveDiagnostics,10000);
+window.addEventListener('pagehide',saveDiagnostics);
+const diagnosticReasons=new Map();
+function recordTracking(a,reason,extra={}){
+ const key=a.hex||'feed';
+ if(diagnosticReasons.get(key)===reason)return;
+ diagnosticReasons.set(key,reason);
+ const entry={time:new Date().toISOString(),hex:a.hex,callsign:a.flight?.trim(),reason,...extra};
+ diagnostics.push(entry);
+ if(diagnostics.length>2000)diagnostics.shift();
+ if(diagnosticReasons.size>2000)diagnosticReasons.delete(diagnosticReasons.keys().next().value);
+ console.info('[Overhead tracking]',entry);
+}
+// Read/export bounded diagnostics from the display's browser console.
+window.overheadDiagnostics={entries:()=>diagnostics.map(entry=>({...entry})),export:()=>JSON.stringify(diagnostics,null,2)};
 const seen=new Map(),routes=new Map(),pendingRoutes=new Set();
 const names={QFA:'Qantas',VOZ:'Virgin Australia',JST:'Jetstar',RXA:'Rex',UAE:'Emirates',SIA:'Singapore Airlines',ANZ:'Air New Zealand',QTR:'Qatar Airways',CPA:'Cathay Pacific',ETD:'Etihad',THA:'Thai Airways',ANA:'ANA',JAL:'Japan Airlines',UAL:'United Airlines',DAL:'Delta Air Lines',CSN:'China Southern',CES:'China Eastern',CCA:'Air China',SCO:'Scoot',QLK:'QantasLink'},models={B738:'Boeing 737-800',B789:'Boeing 787-9',B788:'Boeing 787-8',B77W:'Boeing 777-300ER',A388:'Airbus A380',A320:'Airbus A320',A321:'Airbus A321',A359:'Airbus A350-900',DH8D:'Dash 8',SF34:'Saab 340',B744:'Boeing 747-400',E190:'Embraer E190'};
 const airlineCodes={QFA:'QF',VOZ:'VA',JST:'JQ',RXA:'ZL',UAE:'EK',SIA:'SQ',ANZ:'NZ',QTR:'QR',CPA:'CX',ETD:'EY',THA:'TG',ANA:'NH',JAL:'JL',UAL:'UA',DAL:'DL',CSN:'CZ',CES:'MU',CCA:'CA',SCO:'TR',QLK:'QF'};
@@ -180,7 +207,7 @@ const shadowMarkup=`<svg class="plane-shadow" viewBox="0 0 1000 680" preserveAsp
 </svg>`;
 function stopFlight(){activeAnimation?.cancel();activeAnimation=null;activeFlight=null;busy=false;frozen=false;$('flyover').hidden=true;$('attribution').hidden=true;if($('freeze'))$('freeze').textContent='Freeze at centre';}
 function fly(a,route,demo=false,freeze=false){
- stopFlight();busy=true;lastFlight=Date.now();const layer=$('flyover');layer.replaceChildren();layer.hidden=false;const group=document.createElement('div');group.className='flying-group';group.innerHTML=shadowMarkup;const shadow=group.querySelector('svg');const right=fliesRight(a,route,config);shadow.classList.toggle('reverse',!right);updateShadow(shadow,a.t);
+ stopFlight();busy=true;const layer=$('flyover');layer.replaceChildren();layer.hidden=false;const group=document.createElement('div');group.className='flying-group';group.innerHTML=shadowMarkup;const shadow=group.querySelector('svg');const right=fliesRight(a,route,config);shadow.classList.toggle('reverse',!right);updateShadow(shadow,a.t);
  const label=document.createElement('div');
  label.className='flight-label';
  group.append(label);
@@ -191,6 +218,7 @@ function fly(a,route,demo=false,freeze=false){
  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
  const travel=Math.max(90,35+planeSizeFor(config,a.t)/2);
  activeAnimation=group.animate(reduce?[{transform:'translateX(0)'},{transform:'translateX(0)'}]:[{transform:`translateX(${right?-travel:travel}%)`},{transform:`translateX(${right?travel:-travel}%)`}],{duration:config.duration*1000,easing:'linear',fill:'forwards'});
+ if(!demo)activeAnimation.currentTime=liveAnimationTime(a.triggerSeconds,config.duration);
  const animation=activeAnimation;animation.finished.then(()=>{if(activeAnimation===animation)stopFlight();}).catch(()=>{});
  if(freeze){animation.pause();animation.currentTime=config.duration*500;frozen=true;if($('freeze'))$('freeze').textContent='Clear preview';}
 }
@@ -279,7 +307,27 @@ async function poll(run){if(!config.live||run!==liveGeneration)return;if(documen
  const upcoming=candidates(feed.map(a=>({...a,observedAt:feedTime})),{...config,lead:90}).slice(0,3);upcoming.forEach(a=>loadRoute(a));
  }catch{if(run!==liveGeneration)return;feed=[];feedTime=0;failures++;feedStatus('Feed unavailable. Retrying.');}if(config.live&&run===liveGeneration)liveTimer=setTimeout(()=>poll(run),Math.min(120000,10000*2**Math.min(failures,4)));}
 function restartTracking(){liveGeneration++;clearTimeout(liveTimer);feed=[];feedTime=0;failures=0;if(config.live){feedStatus('Connecting');poll(liveGeneration);}else feedStatus('Tracking off');}
-setInterval(()=>{if(!config.live||document.hidden||busy||Date.now()-lastFlight<45000||Date.now()-feedTime>25000)return;for(const [hex,t]of seen)if(Date.now()-t>1800000)seen.delete(hex);const a=candidates(feed.map(a=>({...a,observedAt:feedTime})),config).find(a=>!seen.has(a.hex));if(a){seen.set(a.hex,Date.now());const cached=routes.get(a.flight?.trim());const route=cached&&Date.now()-cached.time<600000?cached.value:null;fly(a,route,false);}},1000);
+setInterval(()=>{
+ if(!config.live||document.hidden)return;
+ if(Date.now()-feedTime>25000){recordTracking({},'feed-stale-or-unavailable');return;}
+ diagnosticReasons.delete('feed');
+ const now=Date.now();
+ for(const [hex,t]of seen)if(now-t>1800000)seen.delete(hex);
+ const eligible=candidates(feed.map(a=>({...a,observedAt:feedTime})),{...config,lead:Math.min(config.lead,config.duration/2)},now,recordTracking);
+ for(const a of eligible){
+  if(seen.has(a.hex)){recordTracking(a,'already-displayed');continue;}
+  if(!canStartLiveFlight(activeFlight,activeAnimation?.currentTime||0,activeAnimation?.effect.getTiming().duration/1000||config.duration)){
+   recordTracking(a,'waiting-for-animation-centre',{triggerSeconds:a.triggerSeconds});
+   break;
+  }
+  seen.set(a.hex,now);
+  const cached=routes.get(a.flight?.trim());
+  const route=cached&&now-cached.time<600000?cached.value:null;
+  fly(a,route,false);
+  recordTracking(a,'displayed',{triggerSeconds:a.triggerSeconds,predictedPass:new Date(now+a.triggerSeconds*1000).toISOString(),animationTime:activeAnimation.currentTime});
+  break;
+ }
+},1000);
 if(!isProjector){
  document.querySelectorAll('[data-setting]').forEach(el=>el.addEventListener('input',()=>{if(el.type==='number'&&!el.checkValidity())return;const key=el.dataset.setting;const old=config;
  if(key==='source'){
@@ -329,6 +377,12 @@ if(!isProjector){
  $('demo-aircraft').onchange=changeDemoAircraft;
  $('custom-aircraft').oninput=changeDemoAircraft;
  $('demo-in').onclick=()=>demo(true);$('demo-out').onclick=()=>demo(false);$('freeze').onclick=()=>{if(frozen){stopFlight();channel?.postMessage({type:'stop'});}else demo(true,true);};
+ $('export-diagnostics').onclick=()=>{
+  saveDiagnostics();
+  const url=URL.createObjectURL(new Blob([JSON.stringify(diagnostics,null,2)],{type:'application/json'}));
+  const link=document.createElement('a');link.href=url;link.download='overhead-flight-diagnostics.json';link.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+ };
  $('export').onclick=()=>{const blob=new Blob([JSON.stringify(config,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='overhead-settings.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
  $('import').onchange=async e=>{const file=e.target.files?.[0];if(!file)return;try{if(file.size>200000)throw Error();const raw=JSON.parse(await file.text());if(!raw||!Array.isArray(raw.text))throw Error();receive(raw);persist();}catch{notice('Could not read this settings file.',true);}e.target.value='';};
 }else{
@@ -363,3 +417,4 @@ if(isProjector){
  refreshSampleMenu();
  setInterval(refreshSampleMenu,60000);
 }
+
