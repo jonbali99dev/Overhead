@@ -23,3 +23,29 @@ test('trigger offset shifts eligibility while distance and direction stay relati
  assert.equal(closestApproach({...a,lat:-.005,lon:-.005,track:0},site).closestDirection,'west');
  assert.equal(closestApproach(a,site).closestDirection,'overhead');
 });
+
+
+
+test('diagnostics explain exclusion without changing eligible candidates',()=>{
+ const reports=[];
+ const aircraft=[a,{...a,hex:'high',alt_baro:10000},{...a,hex:'stale',seen_pos:21},{...a,hex:'far',lat:.04}];
+ const result=candidates(aircraft,s,Date.now(),(plane,reason)=>reports.push([plane.hex,reason]));
+ assert.deepEqual(result,candidates(aircraft,s));
+ assert.deepEqual(reports,[['high','above-altitude-limit'],['stale','stale-position'],['far','outside-pass-radius']]);
+});
+test('live animation meets predicted pass at centre, including late observations',async()=>{
+ const {liveAnimationTime}=await import('../public/tracking.js');
+ for(const seconds of [10,5,0,-5]){
+  const elapsed=liveAnimationTime(seconds,20);
+  assert.equal(elapsed+seconds*1000,10000);
+ }
+ assert.equal(liveAnimationTime(30,20),0);
+ assert.equal(liveAnimationTime(-30,20),20000);
+});
+test('consecutive flights can start after centre without a 45 second cooldown',async()=>{
+ const {canStartLiveFlight}=await import('../public/tracking.js');
+ assert.equal(canStartLiveFlight(null,0,20),true);
+ assert.equal(canStartLiveFlight({demo:false},9000,20),false);
+ assert.equal(canStartLiveFlight({demo:false},10000,20),true);
+ assert.equal(canStartLiveFlight({demo:true},20000,20),false);
+});
