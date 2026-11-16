@@ -1,9 +1,10 @@
 import {candidates,metresFromFeet,liveAnimationTime,canStartLiveFlight} from './tracking.js?v=flight-timing-diagnostics';
 import {defaults,cleanConfig,encodeConfig,decodeConfig,inbound,youtubeId,planeShape,planeSizeFor,flightLabelLayout,aircraftModelCode,fliesRight,clockTimeZones} from './flight.js?v=route-heading-centre';
 import {saveMedia,getMedia} from './media.js';
-const $=id=>document.getElementById(id),isProjector=document.body.classList.contains('projector'),KEY='overhead-display-v2';
-const SAMPLE_KEY='overhead-sample-display', DOCUMENT_KEY='overhead-document-display';
-const REFRESH_KEY='overhead-refresh-screens';
+const metroDevelopment=/^\/dev\/metro(?:\/display)?\/?$/.test(location.pathname);
+const $=id=>document.getElementById(id),isProjector=document.body.classList.contains('projector'),KEY=metroDevelopment?'overhead-dev-metro-display':'overhead-display-v2';
+const SAMPLE_KEY=metroDevelopment?'overhead-dev-metro-sample':'overhead-sample-display', DOCUMENT_KEY=metroDevelopment?'overhead-dev-metro-document':'overhead-document-display';
+const REFRESH_KEY=metroDevelopment?'overhead-dev-metro-refresh':'overhead-refresh-screens';
 function readSaved(key){
  try{return JSON.parse(localStorage.getItem(key));}catch{return null;}
 }
@@ -12,10 +13,10 @@ function savedDisplay(source, legacy=readSaved(KEY)){
   (legacy?.source===source?legacy:null);
 }
 const saved=readSaved(KEY);
-const fixedSample=isProjector&&location.pathname.replace(/\/$/,'')==='/sample';
+const fixedSample=isProjector&&(location.pathname.replace(/\/$/,'')==='/sample'||metroDevelopment);
 const samplePreset=isProjector&&(fixedSample||new URLSearchParams(location.search).get('menu')==='sample');
 const linked=decodeConfig(location.hash);
-const source=samplePreset?'sample':linked?.source||saved?.source||'document';
+const source=samplePreset?'sample':linked?.source||saved?.source||(metroDevelopment?'sample':'document');
 function displayConfig(source, settings){
  return cleanConfig({live:source==='sample',...settings,source});
 }
@@ -24,9 +25,9 @@ let config=displayConfig(source,linked||savedDisplay(source,saved));
 const sampleMenuUrl='https://sampleroastery.cargo.site/';
 const sampleWidth=1440,sampleHeight=1080;
 const displayAspect=()=>config.source==='sample'?'4:3':config.aspect;
-let channel;try{channel=new BroadcastChannel('overhead-display');}catch{}
+let channel;try{channel=new BroadcastChannel(metroDevelopment?'overhead-dev-metro':'overhead-display');}catch{}
 let mediaKey='',mediaUrl='',mediaVersion=0,activeAnimation=null,activeFlight=null,frozen=false,liveTimer,liveGeneration=0,feed=[],feedTime=0,failures=0,busy=false;
-const DIAGNOSTICS_KEY='overhead-tracking-diagnostics';
+const DIAGNOSTICS_KEY=metroDevelopment?'overhead-dev-metro-diagnostics':'overhead-tracking-diagnostics';
 const diagnostics=Array.isArray(readSaved(DIAGNOSTICS_KEY))?readSaved(DIAGNOSTICS_KEY).slice(-2000):[];
 function saveDiagnostics(){
  try{
@@ -57,7 +58,7 @@ const seen=new Map(),routes=new Map(),pendingRoutes=new Set();
 const names={QFA:'Qantas',VOZ:'Virgin Australia',JST:'Jetstar',RXA:'Rex',UAE:'Emirates',SIA:'Singapore Airlines',ANZ:'Air New Zealand',QTR:'Qatar Airways',CPA:'Cathay Pacific',ETD:'Etihad',THA:'Thai Airways',ANA:'ANA',JAL:'Japan Airlines',UAL:'United Airlines',DAL:'Delta Air Lines',CSN:'China Southern',CES:'China Eastern',CCA:'Air China',SCO:'Scoot',QLK:'QantasLink'},models={B738:'Boeing 737-800',B789:'Boeing 787-9',B788:'Boeing 787-8',B77W:'Boeing 777-300ER',A388:'Airbus A380',A320:'Airbus A320',A321:'Airbus A321',A359:'Airbus A350-900',DH8D:'Dash 8',SF34:'Saab 340',B744:'Boeing 747-400',E190:'Embraer E190'};
 const airlineCodes={QFA:'QF',VOZ:'VA',JST:'JQ',RXA:'ZL',UAE:'EK',SIA:'SQ',ANZ:'NZ',QTR:'QR',CPA:'CX',ETD:'EY',THA:'TG',ANA:'NH',JAL:'JL',UAL:'UA',DAL:'DL',CSN:'CZ',CES:'MU',CCA:'CA',SCO:'TR',QLK:'QF'};
 function notice(message,error=false){if($('save-status')){$('save-status').textContent=message;$('save-status').style.color=error?'#b04c35':'';}}
-function projectorUrl(){return config.source==='sample'?`${location.origin}/sample`:`${location.origin}/projector.html#${encodeConfig(config)}`;}
+function projectorUrl(){if(metroDevelopment)return `${location.origin}/dev/metro/display#${encodeConfig(config)}`;return config.source==='sample'?`${location.origin}/sample`:`${location.origin}/projector.html#${encodeConfig(config)}`;}
 function persist(){
  let saved=true;
  try{
@@ -336,7 +337,7 @@ if(!isProjector){
  }else config=cleanConfig({...config,[key]:el.type==='checkbox'?el.checked:['range','number'].includes(el.type)?Number(el.value):el.value});render(key==='columns'||key==='source');persist();if(old.live!==config.live||old.lat!==config.lat||old.lon!==config.lon)restartTracking();if(frozen&&activeFlight){const f=activeFlight;fly(f.a,f.route,f.demo,true);}else if(activeFlight&&['planeSize','flightInfoScale','opacity','blur','thickness'].includes(key)){updateShadow($('flyover').querySelector('.plane-shadow'),activeFlight.a.t);}}));
  $('apply-youtube').onclick=()=>{const url=$('youtube-url').value;if(!youtubeId(url)){notice('Enter a valid YouTube video link.',true);return;}config.youtube=url;config.backgroundType='youtube';render();persist();};
  $('media-upload').onchange=async e=>{const file=e.target.files?.[0];if(!file)return;if(!/^(video|image)\//.test(file.type)){notice('Choose a video or image.',true);return;}if(file.size>250*1024*1024){notice('Choose a file under 250 MB.',true);return;}notice('Saving background');try{const id=await saveMedia(file);config.mediaId=id;config.mediaName=file.name;config.backgroundType='upload';render();persist();}catch{notice('Could not store file. Try a smaller video or allow browser storage.',true);}e.target.value='';};
- $('copy-link').onclick=async()=>{try{await navigator.clipboard.writeText(config.source==='sample'?`${projectorUrl()}#${encodeConfig(config)}`:projectorUrl());notice('Projector link copied');}catch{notice('Open projector, then copy its address.',true);}};
+ $('copy-link').onclick=async()=>{try{await navigator.clipboard.writeText(!metroDevelopment&&config.source==='sample'?`${projectorUrl()}#${encodeConfig(config)}`:projectorUrl());notice('Projector link copied');}catch{notice('Open projector, then copy its address.',true);}};
  let toastTimer;
  function showToast(message){
   const toast=$('save-toast');
@@ -418,3 +419,8 @@ if(isProjector){
  setInterval(refreshSampleMenu,60000);
 }
 
+
+if(metroDevelopment){
+ const stylesheet=document.createElement('link');stylesheet.rel='stylesheet';stylesheet.href='/metro.css?v=1';document.head.append(stylesheet);
+ import('./metro.js?v=1').then(module=>module.mountMetro()).catch(()=>notice('Metro bar could not load. Refresh this development page.',true));
+}
