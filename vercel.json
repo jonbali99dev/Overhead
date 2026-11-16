@@ -11,9 +11,20 @@
     },
     "api/sample-revision.js": {
       "maxDuration": 10
+    },
+    "api/metro.js": {
+      "maxDuration": 15
     }
   },
   "rewrites": [
+    {
+      "source": "/dev/metro",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/dev/metro/display",
+      "destination": "/projector.html"
+    },
     {
       "source": "/projector",
       "destination": "/projector.html"

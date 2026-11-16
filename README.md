@@ -43,3 +43,18 @@ See [asset attribution and modifications](public/aircraft/NOTICE.md) and
 Each browser keeps the latest 2,000 tracking decision changes in localStorage, saved every 10 seconds and when leaving the page. Use **Export flight diagnostics** in the editor on the same device/browser. Alternatively, in the display's browser console, run `overheadDiagnostics.entries()` to inspect or `overheadDiagnostics.export()` to obtain JSON. Records include UTC time, aircraft/callsign, exclusion or waiting reason, and predicted pass/time within the animation when displayed. Sydney local time is UTC+11 in November. Diagnostics are local to that browser/device, not uploaded or synced. Hidden pages do not process flight decisions. The nearby count describes feed aircraft, not eligible triggers.
 
 The strict position-age and feed freshness limits remain unchanged; missing upstream coverage cannot be recovered. Closely spaced aircraft can shorten an exit animation; a flight that expires while a manual preview or earlier plane is still before centre may still be missed and is logged. Calibrate lead/zone offsets against several real passes before changing coverage or freshness limits.
+
+## Metro development route
+
+`/dev/metro` is a separate editor; `/dev/metro/display` is its projector. The regular `/` and `/sample` have no Metro bar. Development settings, display broadcasts, refresh requests and flight diagnostics use separate browser storage keys so testing cannot change the venue display. The existing menu and aircraft layer continue to run. The bar overlays the bottom of the canvas, with bottom clocks/flight attribution raised above it.
+
+The thin Metro-style bar shows Sydenham departures in two blocks: Tallawong ↑ and Bankstown ↓. It includes a locally drawn Metro mode roundel, next departure and up to two following services. Toggle it in the development editor or press M on the development projector. Metro settings sync between development tabs in the same browser; they are independent of exported flight configuration and are not transferred between devices.
+
+Live mode uses the official TfNSW Trip Planner Departure API through `/api/metro`. Add the private `TFNSW_API_KEY` in Vercel's **Preview** environment (and redeploy that preview). Create the key in your own verified TfNSW account; never put it in a URL, browser settings or Git. Optional `TFNSW_SYDENHAM_STOP_ID` sets a validated numeric departure-monitor station ID; otherwise the server resolves Sydenham with Stop Finder and caches that ID for a day. Requests use Sydney local date/time, M1 destination filtering, estimated times when available and explicitly labelled scheduled times otherwise. Only those two termini are displayed; short workings and replacement buses are not relabelled as through services.
+
+The browser polls every 30 seconds while enabled and visible, backs off on failure, removes departed services between polls, and stops displaying cached times after 90 seconds. Missing credentials/errors display a clear unavailable state; they never silently switch to demo. Explicit Demo mode (or `?metro=demo`) shows clearly marked simulated times for visual review. API keys stay server-side. Data attribution: Transport for NSW. This personal development display is not an official TfNSW departure board.
+
+Setup reference: https://opendata.transport.nsw.gov.au/developers/userguide
+Departure API documentation: https://opendata.transport.nsw.gov.au/blog/buildboard
+
+Validation: `npm test`, `npm run build`, and local headless Chromium checks of regular-route isolation, development desktop/mobile layouts, toggle and cross-tab sync, demo/live/unconfigured states. Browser departure responses were simulated; live upstream verification requires the TfNSW key.
