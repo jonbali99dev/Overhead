@@ -1,5 +1,5 @@
 // The generated SHA-256 digest is non-secret. The matching secret stays in Vercel's server environment.
-const allowedHash='__OVERHEAD_SERVER_KEY_SHA256__';
+const allowedHash='753848afdbb1b8d7ab40d9f84a02cc6cbbded2c92fe7d038573c5bc2a61cb2c9';
 const url=Deno.env.get('SUPABASE_URL')!;
 let key=Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
 try{const keys=JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS')||'{}');key=Object.values(keys).find(value=>typeof value==='string'&&value.startsWith('sb_secret_')) as string||key;}catch{}
@@ -27,11 +27,11 @@ Deno.serve(async request=>{
    result={path,url:fullUrl(data.url||data.signedURL)};
   }else if(body.action==='media-read'){
    if(!/^[a-f0-9-]{36}$/i.test(body.path))return new Response('Invalid path',{status:400});
-   const metaResponse=await fetch(`${url}/storage/v1/object/info/overhead-media/${body.path}`,{headers});
-   if(!metaResponse.ok)return new Response('Not found',{status:404});
-   const metadata=await metaResponse.json();
    const data=await call(`/storage/v1/object/sign/overhead-media/${body.path}`,{expiresIn:3600});
-   result={url:fullUrl(data.signedURL||data.signedUrl),type:metadata.metadata?.mimetype||metadata.contentType||'image/jpeg'};
+   const signedUrl=fullUrl(data.signedURL||data.signedUrl);
+   const metadata=await fetch(signedUrl,{method:'HEAD'});
+   if(!metadata.ok)return new Response('Not found',{status:404});
+   result={url:signedUrl,type:metadata.headers.get('content-type')||'application/octet-stream'};
   }else return new Response('Unknown operation',{status:400});
   return Response.json(result,{headers:{'Cache-Control':'no-store'}});
  }catch{return Response.json({error:'Shared store unavailable'},{status:503});}
