@@ -7,6 +7,11 @@ create table if not exists overhead_private.control_state (
  value jsonb not null check(jsonb_typeof(value)='object')
 );
 alter table overhead_private.control_state enable row level security;
+do $$ begin
+ if not exists (select 1 from pg_policies where schemaname='overhead_private' and tablename='control_state' and policyname='overhead_server_only') then
+  create policy overhead_server_only on overhead_private.control_state for all to service_role using(true) with check(true);
+ end if;
+end $$;
 revoke all on overhead_private.control_state from public, anon, authenticated;
 grant select,update on overhead_private.control_state to service_role;
 insert into overhead_private.control_state(id,value) values(true,'{"revision":0,"settings":null,"metro":null,"lease":null,"commandSeq":0,"commands":[],"clients":{}}') on conflict do nothing;
