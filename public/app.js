@@ -1,5 +1,5 @@
 import {candidates,metresFromFeet,liveAnimationTime,canStartLiveFlight} from './tracking.js?v=flight-timing-diagnostics';
-import {defaults,cleanConfig,encodeConfig,decodeConfig,inbound,youtubeId,planeShape,planeSizeFor,flightLabelLayout,aircraftModelCode,fliesRight,clockTimeZones} from './flight.js?v=route-heading-centre';
+import {defaults,cleanConfig,encodeConfig,decodeConfig,inbound,youtubeId,planeShape,planeSizeFor,flightLabelLayout,aircraftModelCode,fliesRight,clockTimeZones,displayFontFor} from './flight.js?v=font-stretch-5';
 import {saveMedia,getMedia} from './media.js';
 const metroDevelopment=/^\/dev\/metro(?:\/display)?\/?$/.test(location.pathname);
 const $=id=>document.getElementById(id),isProjector=document.body.classList.contains('projector'),KEY=metroDevelopment?'overhead-dev-metro-display':'overhead-display-v2';
@@ -169,7 +169,7 @@ function renderClock(){
   updateClock();
  }
 }
-function render(rebuild=false){fit();renderClock();renderDocument(rebuild);renderSampleMenu();renderBackground();syncControls();if($('open-projector'))$('open-projector').href=projectorUrl();}
+function render(rebuild=false){$('stage').style.fontFamily=displayFontFor(config);$('stage').style.setProperty('--display-font',displayFontFor(config));fit();renderClock();renderDocument(rebuild);renderSampleMenu();renderBackground();syncControls();if($('open-projector'))$('open-projector').href=projectorUrl();}
 function receive(next){
  if(isProjector&&next.source!==config.source)return;
  const previous=config;
@@ -421,5 +421,5 @@ if(isProjector){
 
 
 {
- import('./metro.js?v=departure-4').then(module=>module.mountMetro({development:metroDevelopment})).catch(()=>notice('Metro bar could not load. Refresh this page.',true));
+ import('./metro.js?v=font-stretch-5').then(module=>module.mountMetro({development:metroDevelopment})).catch(()=>notice('Metro bar could not load. Refresh this page.',true));
 }
