@@ -2,13 +2,13 @@
 Personal projector experiment with a browser editor, looping background media, and free live flight-triggered shadows.
 
 ## Open and control
-- `/` and `/control` are the live master editor. One controller may edit at a time. Click **Take control** (or **Take over control**) to edit; other sessions follow read-only.
-- `/sample`, `/projector` and `/projector.html` are passive displays of the same shared state, including source selection, Metro settings and font. They have no app buttons or setting-changing keyboard shortcuts. Use browser fullscreen/kiosk on the display device.
-- `/test` and `/test/display` are isolated local testing. Existing `/dev/metro` routes remain isolated too. Preview deployments automatically use test mode and are refused access to live control/media APIs.
-- First run: before any shared state exists, choose/import the correct existing setup on the editor device, then click **Publish this device’s settings**. This explicitly migrates that device's settings and Metro options. Projectors preserve their old local view until shared settings are published. Local upload backgrounds are migrated to shared media before publication.
-- Afterwards, live links have no settings snapshot in the URL. Shared settings always win over browser-local state and old projector hash fragments. Clear-history/cache resets are unnecessary.
-- Master edits autosave after a short debounce and reach visible displays in about 3 seconds plus network time. Disconnected projectors keep their last shared state and catch up on reconnect. Controller leases expire after 45 seconds without renewal; stale sessions and out-of-order replies cannot overwrite newer data.
-- Test inbound/outbound, clear/freeze and Refresh screens are sent by the active master to live projectors. Sandbox commands stay in the sandbox. Existing running pages need one ordinary refresh after installing this version; later releases are detected automatically and reload between animations.
+- `/` and `/control` are the editor. Change settings in the local preview, then click **Publish Changes**. The last explicit publication wins; no takeover or version controls are needed. **Last edited** shows the saved publication time in Sydney time.
+- Publishing stores the full display setup and automatically refreshes connected projectors. **Force refresh** above the preview reloads projectors using the saved setup without publishing your draft.
+- Settings are collapsible. Clock, Metro and live flight checkboxes remain available when collapsed. Copy/open projector links sit above the preview. Settings may be imported into a draft.
+- `/sample`, `/projector` and `/projector.html` are passive displays of the same saved setup, including source, Metro and font. They have no app controls. Use browser fullscreen/kiosk on the display device.
+- Editors with an unsaved draft retain it when another device publishes; editors without a draft follow saved settings. Projectors catch up after reconnecting. Settings and refresh requests are stored centrally; URL snapshots and browser caches do not override them.
+- `/test`, `/test/display`, legacy `/dev/metro` routes and Preview deployments stay isolated from the live backend. Test mode retains local browser settings behavior.
+- Existing pages need one ordinary refresh to install this version. Later code releases reload automatically when there is no draft or animation in progress. Test flight buttons affect the editor preview only.
 
 The shared backend and its activation steps are described in [Shared control setup](docs/shared-control.md). Live access uses Vercel Authentication for All Deployments, including the production alias; sign in on controller/projector devices if prompted. do not disable it when deploying the control APIs.
 
