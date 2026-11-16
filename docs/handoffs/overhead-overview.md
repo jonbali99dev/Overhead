@@ -22,3 +22,7 @@ Aircraft SVG source, modifications and license are preserved in public/aircraft/
 
 Handbook feature map: https://github.com/jonbali99dev/cloud-handbook/tree/main/projects/overhead/features.
 
+
+## Shared skill setup
+
+Repository-scoped skills and a documentation-impact PR template are installed under .agents/skills and .github/PULL_REQUEST_TEMPLATE.md. Read AGENTS.md for task routing; UI projects also record DESIGN.md. Reviewed source/version/file hashes are in .agents/skills-lock.json; the canonical pack and safe installer live in jonbali99dev/cloud-handbook. These are task instructions, not a new runtime dependency or automatic handbook synchronization service.
