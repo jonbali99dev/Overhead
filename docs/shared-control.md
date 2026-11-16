@@ -2,20 +2,21 @@
 
 ## User workflow
 
-1. Open `/control` on the device with the correct existing settings. Before initialization, local changes only prepare the setup. Click **Publish this device’s settings** once; this claims the controller lease and deliberately seeds the shared record. Local upload backgrounds must be available on this device so they can be migrated first.
-2. Refresh existing projector tabs once to install the new reader. Afterwards use the permanent `/sample` link; URL hash snapshots are ignored in live mode. No projector buttons, Metro hotkey or demo/fullscreen shortcuts remain. Use the browser's own fullscreen/kiosk mode.
-3. Use **Take control** on an editor to make live changes. **Take over control** immediately revokes the previous controller's write access. Disconnected/suspended controllers lose their lease after 45 seconds. Other editors show the current live settings read-only and a list of recently connected sessions.
-4. Use `/test` for experiments. Preview deployments also automatically isolate settings and cannot call live control APIs. `/test/display` reads only its sandbox and has no app controls.
+1. Open `/control`, adjust the preview and click **Publish Changes**. The last accepted publication becomes the saved setup. **Last edited** displays its Sydney timestamp. Background uploads migrate to shared media before publishing.
+2. Publishing automatically reloads projectors. **Force refresh** also reloads them, without saving a draft. A durable refresh counter handles reconnects even after transient commands expire.
+3. Use the permanent `/sample` projector link. Live hash snapshots are ignored and projectors have no controls. Editors keep unsaved drafts when another editor publishes; clean editors follow the latest saved settings.
+4. Every settings section collapses; Clock, Metro and live flight checkboxes remain accessible when closed. Import prepares a draft. Aircraft tests remain in the preview.
+5. `/test` and Preview deployments are isolated and cannot use live control/media APIs.
 
-All live display options (including source, font and Metro) share one authoritative version. A read-only projector never seeds or writes configuration; presence heartbeats are the only routine viewer writes. Media uploads are explicitly authorized by the active controller before storage signs a unique upload path.
+No lease or version operation is exposed in the editor. Legacy lease-gated endpoints remain for old clients during rollout; an explicit publish revokes their lease to fence stale autosaves. Publication and refresh use the existing authenticated owner boundary.
 
 ## Storage and authentication
 
-- Supabase holds one private JSON record and a monotonically increasing storage generation. `overhead_compare_swap` updates only the expected generation. The server retries concurrent presence/controller operations, while settings saves separately require the exact current settings revision.
+- Supabase holds one private JSON record and a monotonically increasing storage generation. `overhead_compare_swap` updates only the expected generation. The server retries concurrent presence/controller operations, and explicit publications serialize in acceptance order.
 - The database table is in `overhead_private`, has RLS enabled, and grants no access to public/anon/authenticated roles. Public-schema read/CAS functions use `SECURITY INVOKER` and may only be executed by `service_role`.
 - A Supabase Edge Function is the server-only relay. It authenticates a high-entropy Vercel-held secret by SHA-256 digest before using Supabase's runtime-injected server credential. The digest is non-secret. No privileged Supabase credential is retrieved, committed or passed to the browser.
 - `verify_jwt` is false specifically because the function implements its own server-key authentication. Missing or wrong credentials are rejected. Do not remove that check.
-- Vercel Authentication is explicitly set to **All Deployments**, covering production aliases as well as deployment URLs; Standard Protection alone leaves the production alias public. Sign in with the owner's Vercel account on controller and projector devices. The control APIs rely on this verified owner access boundary. Writes additionally require same-origin JSON requests, a valid per-page controller identity and active lease. Do not expose these APIs by disabling protection or adding an unprotected custom domain without implementing application-level sign-in first.
+- Vercel Authentication is explicitly set to **All Deployments**, covering production aliases as well as deployment URLs; Standard Protection alone leaves the production alias public. Sign in with the owner's Vercel account on controller and projector devices. The control APIs rely on this verified owner access boundary. Writes additionally require same-origin JSON requests, a valid per-page editor identity. Do not expose these APIs by disabling protection or adding an unprotected custom domain without implementing application-level sign-in first.
 - Private `overhead-media` storage signs direct uploads (up to 250 MB) for unique UUID paths. Projectors receive one-hour read URLs, renewed while playing; media IDs rather than signed URLs are saved in configuration.
 
 ## Provisioning
@@ -25,7 +26,7 @@ Provisioned: **Overhead**, project `qglniorbhdacbgjusqoa`, in **SlurpsUp**, Sydn
 1. Apply `supabase/control-schema.sql` to the new project's database and run security advisors. Verify anon cannot read tables or invoke read/CAS functions.
 2. Generate a fresh random 256-bit server secret. Set the `allowedHash` value in `supabase/relay.ts` to its SHA-256 hex digest, and deploy it as `overhead-control` with `verify_jwt: false`. Never replace the digest with the secret itself.
 3. Store `OVERHEAD_SYNC_SECRET` as a private Vercel Production environment variable and `OVERHEAD_SYNC_URL` as the function's HTTPS URL. Do not add these to Preview; preview writes are blocked in code regardless.
-4. Redeploy production, then verify `/api/control` returns an uninitialized record with the correct deployment release. Publish the real venue setup from the correct device. Verify a second browser reads it, takeover fences the previous editor and a reconnect catches up.
+4. Redeploy production, then verify `/api/control` returns an uninitialized record with the correct deployment release. Publish the real venue setup from the correct device. Verify a second browser reads it, publishing refreshes the projector and a reconnect catches up.
 
 No migration silently imports an arbitrary browser's setup. If storage is unavailable, live editors remain read-only and projectors retain their last known state.
 

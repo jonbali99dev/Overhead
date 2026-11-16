@@ -1,6 +1,7 @@
-import {deployment} from './deployment.js?v=master-6';
+import {collapseSettings} from './settings-blocks.js?v=publish-7';
+import {deployment} from './deployment.js?v=publish-7';
 import {candidates,metresFromFeet,liveAnimationTime,canStartLiveFlight} from './tracking.js?v=flight-timing-diagnostics';
-import {defaults,cleanConfig,encodeConfig,decodeConfig,inbound,youtubeId,planeShape,planeSizeFor,flightLabelLayout,aircraftModelCode,fliesRight,clockTimeZones,displayFontFor} from './flight.js?v=master-6';
+import {defaults,cleanConfig,encodeConfig,decodeConfig,inbound,youtubeId,planeShape,planeSizeFor,flightLabelLayout,aircraftModelCode,fliesRight,clockTimeZones,displayFontFor} from './flight.js?v=publish-7';
 import {saveMedia,getMedia} from './media.js';
 const metroDevelopment=/^\/dev\/metro(?:\/display)?\/?$/.test(location.pathname)||/^\/test(?:\/display)?\/?$/.test(location.pathname)||deployment.environment==='preview';
 const sharedMode=!metroDevelopment;
@@ -62,7 +63,7 @@ window.overheadDiagnostics={entries:()=>diagnostics.map(entry=>({...entry})),exp
 const seen=new Map(),routes=new Map(),pendingRoutes=new Set();
 const names={QFA:'Qantas',VOZ:'Virgin Australia',JST:'Jetstar',RXA:'Rex',UAE:'Emirates',SIA:'Singapore Airlines',ANZ:'Air New Zealand',QTR:'Qatar Airways',CPA:'Cathay Pacific',ETD:'Etihad',THA:'Thai Airways',ANA:'ANA',JAL:'Japan Airlines',UAL:'United Airlines',DAL:'Delta Air Lines',CSN:'China Southern',CES:'China Eastern',CCA:'Air China',SCO:'Scoot',QLK:'QantasLink'},models={B738:'Boeing 737-800',B789:'Boeing 787-9',B788:'Boeing 787-8',B77W:'Boeing 777-300ER',A388:'Airbus A380',A320:'Airbus A320',A321:'Airbus A321',A359:'Airbus A350-900',DH8D:'Dash 8',SF34:'Saab 340',B744:'Boeing 747-400',E190:'Embraer E190'};
 const airlineCodes={QFA:'QF',VOZ:'VA',JST:'JQ',RXA:'ZL',UAE:'EK',SIA:'SQ',ANZ:'NZ',QTR:'QR',CPA:'CX',ETD:'EY',THA:'TG',ANA:'NH',JAL:'JL',UAL:'UA',DAL:'DL',CSN:'CZ',CES:'MU',CCA:'CA',SCO:'TR',QLK:'QF'};
-function notice(message,error=false){if($('save-status')){$('save-status').textContent=message;$('save-status').style.color=error?'#b04c35':'';}}
+function notice(message,error=false){if(!error)return;const toast=$('save-toast');if(toast){toast.textContent=message;toast.dataset.error='true';setTimeout(()=>{if(toast.textContent===message)toast.textContent='';},8000);}}
 function projectorUrl(){if(metroDevelopment)return `${location.origin}/test/display#${encodeConfig(config)}`;return `${location.origin}/sample`;}
 function persist(){
  let saved=true;
@@ -73,9 +74,9 @@ function persist(){
   notice(sharedMode?'Local fallback saved':'Saved in this browser');
  }catch{
   saved=false;
-  notice('Could not save. Export settings to keep them.',true);
+  notice('Could not keep a local draft. Keep this page open until you publish.',true);
  }
- if(sharedMode){const queued=sharedClient?.queueSave();notice(queued?'Saving shared settings…':'Read-only / local setup. Take control to publish.');}
+ if(sharedMode)sharedClient?.queueSave();
  channel?.postMessage({type:'config',config});
  if($('open-projector'))$('open-projector').href=projectorUrl();
  return saved;
@@ -230,7 +231,7 @@ function fly(a,route,demo=false,freeze=false){
  const animation=activeAnimation;animation.finished.then(()=>{if(activeAnimation===animation)stopFlight();}).catch(()=>{});
  if(freeze){animation.pause();animation.currentTime=config.duration*500;frozen=true;if($('freeze'))$('freeze').textContent='Clear preview';}
 }
-function demo(arriving=true,freeze=false){const a={hex:'demo',flight:arriving?'QFA412':'VOZ859',r:'VH-VYK',t:selectedModel()||'B738',lat:config.lat,lon:config.lon,track:arriving?160:340,gs:184,alt_baro:2400,closestDistance:0.45,closestDirection:arriving?'north':'south'};const route=arriving?{origin:'Melbourne',destination:'Sydney',originCode:'MEL',destinationCode:'SYD'}:{origin:'Sydney',destination:'Melbourne',originCode:'SYD',destinationCode:'MEL'};fly(a,route,true,freeze);if(sharedMode)sharedClient?.command({type:'demo',aircraft:a,route,freeze});else channel?.postMessage({type:'demo',aircraft:a,route,freeze});}
+function demo(arriving=true,freeze=false){const a={hex:'demo',flight:arriving?'QFA412':'VOZ859',r:'VH-VYK',t:selectedModel()||'B738',lat:config.lat,lon:config.lon,track:arriving?160:340,gs:184,alt_baro:2400,closestDistance:0.45,closestDirection:arriving?'north':'south'};const route=arriving?{origin:'Melbourne',destination:'Sydney',originCode:'MEL',destinationCode:'SYD'}:{origin:'Sydney',destination:'Melbourne',originCode:'SYD',destinationCode:'MEL'};fly(a,route,true,freeze);if(!sharedMode)channel?.postMessage({type:'demo',aircraft:a,route,freeze});}
 function startBackground(){const media=$('background-media');media.querySelector('video')?.play().then(()=>errorMedia()).catch(()=>{});media.querySelector('iframe')?.contentWindow?.postMessage(JSON.stringify({event:'command',func:'playVideo',args:[]}), 'https://www.youtube-nocookie.com');}
 $('stage').addEventListener('click',startBackground);
 function feedStatus(text){if($('feed-status'))$('feed-status').textContent=text;}
@@ -385,14 +386,13 @@ if(!isProjector){
  }
  $('demo-aircraft').onchange=changeDemoAircraft;
  $('custom-aircraft').oninput=changeDemoAircraft;
- $('demo-in').onclick=()=>demo(true);$('demo-out').onclick=()=>demo(false);$('freeze').onclick=()=>{if(frozen){stopFlight();if(sharedMode)sharedClient?.command({type:'clear'});else channel?.postMessage({type:'stop'});}else demo(true,true);};
+ $('demo-in').onclick=()=>demo(true);$('demo-out').onclick=()=>demo(false);$('freeze').onclick=()=>{if(frozen){stopFlight();if(!sharedMode)channel?.postMessage({type:'stop'});}else demo(true,true);};
  $('export-diagnostics').onclick=()=>{
   saveDiagnostics();
   const url=URL.createObjectURL(new Blob([JSON.stringify(diagnostics,null,2)],{type:'application/json'}));
   const link=document.createElement('a');link.href=url;link.download='overhead-flight-diagnostics.json';link.click();
   setTimeout(()=>URL.revokeObjectURL(url),1000);
  };
- $('export').onclick=()=>{const blob=new Blob([JSON.stringify({...config,metro:metroHandle?.getSettings(),sharedBackupVersion:1},null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='overhead-settings.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
  $('import').onchange=async e=>{const file=e.target.files?.[0];if(!file)return;try{if(file.size>200000)throw Error();const raw=JSON.parse(await file.text());if(!raw||!Array.isArray(raw.text))throw Error();receive(raw);if(raw.metro&&typeof raw.metro==='object')metroHandle?.applySettings(raw.metro);persist();}catch{notice('Could not read this settings file.',true);}e.target.value='';};
 }
 channel?.addEventListener('message',e=>{if(e.data?.type==='stop')stopFlight();});
@@ -434,10 +434,11 @@ if(isProjector){
   document.querySelectorAll('.doc-column[role=textbox]').forEach(col=>{col.contentEditable=value?'plaintext-only':'false';col.setAttribute('aria-readonly',String(!value));});
   metroHandle?.setEditable(value);
  };
- import('./metro.js?v=master-6').then(async module=>{
+ import('./metro.js?v=publish-7').then(async module=>{
   metroHandle=module.mountMetro({development:metroDevelopment,external:sharedMode,onChange:()=>sharedClient?.queueSave()});
+  if(!isProjector)collapseSettings(liveControls||document.querySelector('.sidebar'));
   if(sharedMode){
-   const {SharedControl}=await import('./shared-control.js?v=master-6');
+   const {SharedControl}=await import('./shared-control.js?v=publish-7');
    sharedClient=new SharedControl({projector:isProjector,getSnapshot:()=>({settings:config,metro:metroHandle.getSettings()}),
     applySnapshot:(settings,metro)=>{receive(settings,{authoritative:true});metroHandle.applySettings(metro);try{localStorage.setItem(KEY,JSON.stringify(config));localStorage.setItem(config.source==='sample'?SAMPLE_KEY:DOCUMENT_KEY,JSON.stringify(config));}catch{}},
     setEditable,isBusy:()=>busy&&!frozen,prepareSnapshot:async()=>{await prepareSharedMedia();},
@@ -453,7 +454,7 @@ async function sharedMediaUrl(path){
  if(!response.ok)throw Error('Shared background unavailable');return response.json();
 }
 async function uploadSharedFile(file){
- if(!sharedClient?.isController)throw Error('Take control before uploading shared media');
+ if(!sharedClient?.isController)throw Error('Reconnect before uploading shared media');
  const response=await fetch('/api/shared-media',{method:'POST',headers:{'Content-Type':'application/json','x-overhead-client':sharedClient.id,'x-overhead-lease':sharedClient.token},body:JSON.stringify({size:file.size,type:file.type,name:file.name}),signal:AbortSignal.timeout(15000)});
  const upload=await response.json();if(!response.ok)throw Error(upload.error||'Upload unavailable');
  const result=await fetch(upload.url,{method:'PUT',headers:{'Content-Type':file.type},body:file});

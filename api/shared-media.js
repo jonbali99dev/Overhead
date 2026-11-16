@@ -1,5 +1,5 @@
-import {readState,relay} from '../lib/control-store.js';
-import {ownsControl,ControlError} from '../lib/control-state.js';
+import {relay} from '../lib/control-store.js';
+import {ControlError} from '../lib/control-state.js';
 import {identityFor,requireSameOrigin,isPreview} from './control.js';
 export default async function handler(req,res){
  res.setHeader('Cache-Control','no-store');
@@ -12,8 +12,7 @@ export default async function handler(req,res){
   }
   if(req.method!=='POST'){res.setHeader('Allow','GET, POST');return res.status(405).json({error:'GET or POST only'});}
   requireSameOrigin(req);
-  const state=(await readState()).value;
-  if(!ownsControl(state,identityFor(req)))throw new ControlError('Take control before uploading a background',423);
+  identityFor(req); // Deployment Authentication and same-origin validation authorize editor uploads.
   const {type,size}=req.body||{};
   if(typeof type!=='string'||!/^(image|video)\/[a-z0-9.+-]+$/i.test(type)||!Number.isFinite(size)||size<1||size>250*1024*1024)throw new ControlError('Choose an image or video under 250 MB',400);
   return res.status(200).json(await relay('media-upload',{type,size}));

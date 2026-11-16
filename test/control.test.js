@@ -61,3 +61,20 @@ test('device-local media cannot be published as an active shared background',()=
  const result=save(state,a,{settings:{source:'document',backgroundType:'upload',mediaId:'cloud:aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa'}});
  assert.ok(result.settings.mediaId.startsWith('cloud:'));
 });
+
+test('explicit publish needs no lease, stores its time and refreshes every projector',()=>{
+ const first=transition(initialState(),'publish',{settings:{source:'sample',fontFamily:'georgia'},metro:{enabled:true}},a,now);
+ assert.equal(first.updatedAt,now);assert.equal(first.refreshVersion,1);assert.equal(first.lease,null);
+ const second=transition(first,'publish',{settings:{source:'sample',fontFamily:'arial'},metro:{enabled:false}},b,now+1000);
+ assert.equal(second.settings.fontFamily,'arial');assert.equal(second.updatedAt,now+1000);assert.equal(second.refreshVersion,2);
+ assert.equal(first.settings.fontFamily,'georgia');
+ const reconnect=publicState(second,now+60000);assert.equal(reconnect.commands.length,0);assert.equal(reconnect.refreshVersion,2);
+ const refreshed=transition(second,'refresh',{},a,now+70000);
+ assert.equal(refreshed.updatedAt,second.updatedAt);assert.equal(refreshed.revision,second.revision);assert.deepEqual(refreshed.settings,second.settings);assert.equal(refreshed.refreshVersion,3);
+});
+test('publishing fences legacy autosave sessions and rejects local-only media',()=>{
+ const old=claim(initialState());
+ const published=transition(old,'publish',{settings:{source:'sample'}},b,now+1000);
+ assert.throws(()=>save(published,a),e=>e.status===423);
+ assert.throws(()=>transition(published,'publish',{settings:{source:'document',backgroundType:'upload',mediaId:'local-file'}},b,now+2000),e=>e.status===422);
+});
