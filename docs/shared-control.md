@@ -20,10 +20,10 @@ All live display options (including source, font and Metro) share one authoritat
 
 ## Provisioning
 
-Create a separate Overhead project in the user-selected organization; keep other projects untouched. Confirm any nonzero quote before provisioning. For this task the requested budget is $0.
+Provisioned: **Overhead**, project `qglniorbhdacbgjusqoa`, in **SlurpsUp**, Sydney (`ap-southeast-2`), with a quoted project cost of **$0/month**. Quiznight is unchanged. The two sync environment variables are scoped to Vercel Production only.
 
 1. Apply `supabase/control-schema.sql` to the new project's database and run security advisors. Verify anon cannot read tables or invoke read/CAS functions.
-2. Generate a fresh random 256-bit server secret. Replace `__OVERHEAD_SERVER_KEY_SHA256__` in `supabase/relay.ts` with its SHA-256 hex digest, and deploy it as `overhead-control` with `verify_jwt: false`. Never replace the digest with the secret itself.
+2. Generate a fresh random 256-bit server secret. Set the `allowedHash` value in `supabase/relay.ts` to its SHA-256 hex digest, and deploy it as `overhead-control` with `verify_jwt: false`. Never replace the digest with the secret itself.
 3. Store `OVERHEAD_SYNC_SECRET` as a private Vercel Production environment variable and `OVERHEAD_SYNC_URL` as the function's HTTPS URL. Do not add these to Preview; preview writes are blocked in code regardless.
 4. Redeploy production, then verify `/api/control` returns an uninitialized record with the correct deployment release. Publish the real venue setup from the correct device. Verify a second browser reads it, takeover fences the previous editor and a reconnect catches up.
 
