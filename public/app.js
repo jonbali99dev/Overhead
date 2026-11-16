@@ -420,7 +420,6 @@ if(isProjector){
 }
 
 
-if(metroDevelopment){
- const stylesheet=document.createElement('link');stylesheet.rel='stylesheet';stylesheet.href='/metro.css?v=1';document.head.append(stylesheet);
- import('./metro.js?v=1').then(module=>module.mountMetro()).catch(()=>notice('Metro bar could not load. Refresh this development page.',true));
+{
+ import('./metro.js?v=compact-2').then(module=>module.mountMetro({development:metroDevelopment})).catch(()=>notice('Metro bar could not load. Refresh this page.',true));
 }
