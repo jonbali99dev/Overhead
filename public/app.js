@@ -421,5 +421,5 @@ if(isProjector){
 
 
 {
- import('./metro.js?v=compact-2').then(module=>module.mountMetro({development:metroDevelopment})).catch(()=>notice('Metro bar could not load. Refresh this page.',true));
+ import('./metro.js?v=opacity-3').then(module=>module.mountMetro({development:metroDevelopment})).catch(()=>notice('Metro bar could not load. Refresh this page.',true));
 }
