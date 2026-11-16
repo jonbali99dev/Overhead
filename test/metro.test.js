@@ -52,3 +52,15 @@ test('API keeps credentials server-side, returns unavailable safely, and uses Sy
   if(originalStop===undefined)delete process.env.TFNSW_SYDENHAM_STOP_ID;else process.env.TFNSW_SYDENHAM_STOP_ID=originalStop;
  }
 });
+
+
+test('real TfNSW M1 full line labels retain both Metro directions and exclude other modes',()=>{
+ const transportation=destination=>({number:'M1 Metro North West & Bankstown Line',name:'Sydney Metro Network M1 Metro North West & Bankstown Line',product:{id:24,class:2,name:'Sydney Metro Network'},destination:{name:destination}});
+ const live=destination=>event(destination,5,{transportation:transportation(destination),departureTimeEstimated:new Date(now+318000).toISOString()});
+ const result=normaliseDepartures({stopEvents:[live('Tallawong'),live('Bankstown'),
+  event('Tallawong',5,{transportation:{...transportation('Tallawong'),number:'M10 Other line'}}),
+  event('Tallawong',5,{transportation:{...transportation('Tallawong'),product:{class:5,name:'Bus'}}})
+ ]},now);
+ assert.deepEqual(result.map(d=>d.destination),['Tallawong','Bankstown']);
+ assert.ok(result.every(d=>d.realtime&&d.time===new Date(now+318000).toISOString()));
+});
