@@ -10,7 +10,7 @@ Personal projector experiment with a browser editor, looping background media, a
 - Master edits autosave after a short debounce and reach visible displays in about 3 seconds plus network time. Disconnected projectors keep their last shared state and catch up on reconnect. Controller leases expire after 45 seconds without renewal; stale sessions and out-of-order replies cannot overwrite newer data.
 - Test inbound/outbound, clear/freeze and Refresh screens are sent by the active master to live projectors. Sandbox commands stay in the sandbox. Existing running pages need one ordinary refresh after installing this version; later releases are detected automatically and reload between animations.
 
-The shared backend and its activation steps are described in [Shared control setup](docs/shared-control.md). Live access continues to use the existing Vercel Deployment Protection; do not disable it when deploying the control APIs.
+The shared backend and its activation steps are described in [Shared control setup](docs/shared-control.md). Live access uses Vercel Authentication for All Deployments, including the production alias; sign in on controller/projector devices if prompted. do not disable it when deploying the control APIs.
 
 ## Backgrounds
 Solid colour, looping muted YouTube embed, or upload a video/image. YouTube must permit embedding; playback/ads/availability are controlled by YouTube and browser autoplay policy. No video download/proxy.
