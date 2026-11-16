@@ -14,9 +14,27 @@
     },
     "api/metro.js": {
       "maxDuration": 15
+    },
+    "api/control.js": {
+      "maxDuration": 15
+    },
+    "api/shared-media.js": {
+      "maxDuration": 15
     }
   },
   "rewrites": [
+    {
+      "source": "/control",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/test",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/test/display",
+      "destination": "/projector.html"
+    },
     {
       "source": "/dev/metro",
       "destination": "/index.html"
@@ -32,6 +50,17 @@
     {
       "source": "/sample",
       "destination": "/projector.html"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-store"
+        }
+      ]
     }
   ]
 }

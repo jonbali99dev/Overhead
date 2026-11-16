@@ -1,0 +1,63 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {initialState,transition,publicState,ownsControl,LEASE_MS} from '../lib/control-state.js';
+import {identityFor,requireSameOrigin} from '../api/control.js';
+const a={clientId:'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa',leaseHash:'a'.repeat(64)};
+const b={clientId:'bbbbbbbb-bbbb-4bbb-bbbb-bbbbbbbbbbbb',leaseHash:'b'.repeat(64)};
+const now=1800000000000;
+const claim=(state,identity=a,extra={})=>transition(state,'claim',{label:'Controller',...extra},identity,now);
+const save=(state,identity=a,extra={})=>transition(state,'save',{baseRevision:state.revision,settings:{source:'sample',fontFamily:'georgia'},metro:{enabled:true,opacity:40},...extra},identity,now+1000);
+test('first claim reserves control without publishing local settings; deliberate save seeds shared state',()=>{
+ const reserved=claim(initialState());assert.equal(reserved.settings,null);assert.equal(reserved.revision,0);
+ const seeded=save(reserved);assert.equal(seeded.revision,1);assert.equal(seeded.settings.source,'sample');assert.equal(seeded.metro.opacity,40);
+});
+test('only one controller may write and explicit takeover invalidates the old session',()=>{
+ const state=save(claim(initialState()));
+ assert.throws(()=>claim(state,b),e=>e.status===423);
+ const taken=claim(state,b,{takeover:true});
+ assert.equal(ownsControl(taken,a,now+1),false);assert.equal(ownsControl(taken,b,now+1),true);
+ assert.throws(()=>save(taken,a),e=>e.status===423);
+ assert.equal(save(taken,b).revision,2);
+});
+test('revision checks reject stale writes without changing the shared record',()=>{
+ const state=save(claim(initialState()));
+ assert.throws(()=>save(state,a,{baseRevision:0}),e=>e.status===409);
+ assert.equal(state.revision,1);assert.equal(state.settings.fontFamily,'georgia');
+});
+test('leases expire and stale heartbeats cannot reacquire or extend a different controller',()=>{
+ const state=claim(initialState());
+ assert.equal(ownsControl(state,a,now+LEASE_MS),false);
+ const expired=transition(state,'heartbeat',{role:'controller'},a,now+LEASE_MS+1);
+ assert.equal(ownsControl(expired,a,now+LEASE_MS+1),false);
+ const taken=claim(state,b,{takeover:true});
+ const ping=transition(taken,'heartbeat',{},a,now+1000);
+ assert.equal(ping.lease.hash,b.leaseHash);assert.equal(ping.lease.expiresAt,taken.lease.expiresAt);
+});
+test('viewer heartbeats report presence while public responses never expose lease credentials',()=>{
+ let state=claim(initialState());state=transition(state,'heartbeat',{label:'Venue projector',role:'projector'},b,now+1000);
+ const view=publicState(state,now+1000);
+ assert.equal(view.clients.length,2);assert.ok(!JSON.stringify(view).includes(a.leaseHash));assert.equal(view.controller.id,a.clientId);
+ assert.equal(view.settings,null);assert.equal(publicState(state,now+LEASE_MS+1).controller,null);
+});
+test('remote commands are lease-gated, deduplicated and have monotonic sequence numbers',()=>{
+ let state=claim(initialState());const command={type:'demo',id:'unique',aircraft:{t:'B738',flight:'QFA412',lat:-33,lon:151},freeze:true};
+ assert.throws(()=>transition(state,'command',{command},b,now),e=>e.status===423);
+ state=transition(state,'command',{command},a,now);assert.equal(state.commandSeq,1);assert.equal(state.commands[0].aircraft.t,'B738');
+ assert.equal(transition(state,'command',{command},a,now).commandSeq,1);
+ assert.equal(publicState(state,now+30001).commands.length,0);
+});
+test('same-origin JSON writes and valid per-page identities are required',()=>{
+ const req={headers:{origin:'https://overhead-flight.vercel.app',host:'overhead-flight.vercel.app','content-type':'application/json','sec-fetch-site':'same-origin','x-overhead-client':a.clientId,'x-overhead-lease':a.clientId+a.clientId}};
+ assert.doesNotThrow(()=>requireSameOrigin(req));const identity=identityFor(req);assert.equal(identity.leaseHash.length,64);
+ assert.throws(()=>requireSameOrigin({...req,headers:{...req.headers,origin:'https://other.example'}}),e=>e.status===403);
+ assert.throws(()=>requireSameOrigin({...req,headers:{...req.headers,'content-type':'text/plain'}}),e=>e.status===415);
+ assert.throws(()=>identityFor({...req,headers:{...req.headers,'x-overhead-client':'invalid'}}),e=>e.status===400);
+});
+
+
+test('device-local media cannot be published as an active shared background',()=>{
+ const state=claim(initialState());
+ assert.throws(()=>save(state,a,{settings:{source:'document',backgroundType:'upload',mediaId:'local-file'}}),e=>e.status===422);
+ const result=save(state,a,{settings:{source:'document',backgroundType:'upload',mediaId:'cloud:aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa'}});
+ assert.ok(result.settings.mediaId.startsWith('cloud:'));
+});
