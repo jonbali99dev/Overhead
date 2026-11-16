@@ -1,6 +1,6 @@
 import {deployment} from './deployment.js?v=master-6';
 import {candidates,metresFromFeet,liveAnimationTime,canStartLiveFlight} from './tracking.js?v=flight-timing-diagnostics';
-import {defaults,cleanConfig,encodeConfig,decodeConfig,inbound,youtubeId,planeShape,planeSizeFor,flightLabelLayout,aircraftModelCode,fliesRight,clockTimeZones,displayFontFor} from './flight.js?v=font-stretch-5';
+import {defaults,cleanConfig,encodeConfig,decodeConfig,inbound,youtubeId,planeShape,planeSizeFor,flightLabelLayout,aircraftModelCode,fliesRight,clockTimeZones,displayFontFor} from './flight.js?v=master-6';
 import {saveMedia,getMedia} from './media.js';
 const metroDevelopment=/^\/dev\/metro(?:\/display)?\/?$/.test(location.pathname)||/^\/test(?:\/display)?\/?$/.test(location.pathname)||deployment.environment==='preview';
 const sharedMode=!metroDevelopment;
