@@ -1,10 +1,10 @@
 import {destinations,departureLabel,upcoming,demoDepartures,departureUrgent} from './metro-data.js?v=departure-4';
 export function mountMetro({development=false}={}){
  const key=development?'overhead-metro-development-settings':'overhead-metro-settings';
- let settings={enabled:development,mode:'live',resize:true,opacity:85};
+ let settings={enabled:development,mode:'live',resize:true,stretch:false,opacity:85};
  try{settings=clean(JSON.parse(localStorage.getItem(key)));}catch{}
  if(new URLSearchParams(location.search).get('metro')==='demo')settings.mode='demo';
- function clean(raw){return {enabled:typeof raw?.enabled==='boolean'?raw.enabled:development,mode:raw?.mode==='demo'?'demo':'live',resize:raw?.resize!==false,opacity:typeof raw?.opacity==='number'&&Number.isFinite(raw.opacity)?Math.max(0,Math.min(100,raw.opacity)):85};}
+ function clean(raw){return {enabled:typeof raw?.enabled==='boolean'?raw.enabled:development,mode:raw?.mode==='demo'?'demo':'live',resize:raw?.resize!==false,stretch:raw?.stretch===true,opacity:typeof raw?.opacity==='number'&&Number.isFinite(raw.opacity)?Math.max(0,Math.min(100,raw.opacity)):85};}
  const stage=document.getElementById('stage');
  const projector=document.body.classList.contains('projector');
  const content=document.createElement('div');content.className='display-content';
@@ -19,12 +19,13 @@ export function mountMetro({development=false}={}){
  });
  stage.append(bar);
  let data=null,error='',timer,controller,generation=0,failures=0,demoStart=Date.now();
- let enabledInput,modeInput,resizeInput,opacityInput,opacityOutput;
+ let enabledInput,modeInput,resizeInput,stretchInput,opacityInput,opacityOutput;
  if(!projector){
   const section=document.createElement('section');section.className='metro-settings';
-  section.innerHTML=`<h2>Metro departures</h2><p>Sydenham · Tallawong (City) · Bankstown</p><label class="switch"><input id="metro-enabled" type="checkbox"> Show bottom bar</label><label class="switch"><input id="metro-resize" type="checkbox"> Resize main screen above bar</label><label>Bar background opacity <output id="metro-opacity-value"></output><input id="metro-opacity" type="range" min="0" max="100" step="5"></label><label>Departure source<select id="metro-mode"><option value="live">Live · Transport for NSW</option><option value="demo">Demo · simulated times</option></select></label><p>Resize keeps the whole screen visible above the bar. Turn it off to overlay the bar.</p><p>Live data: Transport for NSW. Scheduled times are marked. Demo times are simulated.</p><a href="https://transportnsw.info/" target="_blank" rel="noopener">Check transport updates ↗</a>`;
-  const sidebar=document.querySelector('.sidebar');sidebar.insertBefore(section,sidebar.lastElementChild);
+  section.innerHTML=`<h2>Metro departures</h2><p>Sydenham · Tallawong (City) · Bankstown</p><label class="switch"><input id="metro-enabled" type="checkbox"> Show bottom bar</label><label class="switch"><input id="metro-resize" type="checkbox"> Resize main screen above bar</label><label class="switch"><input id="metro-stretch" type="checkbox"> Stretch resized screen to fill width</label><label>Bar background opacity <output id="metro-opacity-value"></output><input id="metro-opacity" type="range" min="0" max="100" step="5"></label><label>Departure source<select id="metro-mode"><option value="live">Live · Transport for NSW</option><option value="demo">Demo · simulated times</option></select></label><p>Resize keeps the whole screen visible above the bar. Turn it off to overlay the bar.</p><p>Live data: Transport for NSW. Scheduled times are marked. Demo times are simulated.</p><a href="https://transportnsw.info/" target="_blank" rel="noopener">Check transport updates ↗</a>`;
+  const sidebar=document.querySelector('.sidebar');sidebar.insertBefore(section,sidebar.querySelector('#export')?.closest('section')||sidebar.lastElementChild);
   enabledInput=section.querySelector('#metro-enabled');modeInput=section.querySelector('select');resizeInput=section.querySelector('#metro-resize');
+  stretchInput=section.querySelector('#metro-stretch');stretchInput.onchange=()=>change({...settings,stretch:stretchInput.checked});
   opacityInput=section.querySelector('#metro-opacity');opacityOutput=section.querySelector('#metro-opacity-value');
   opacityInput.oninput=()=>change({...settings,opacity:Number(opacityInput.value)});
   resizeInput.onchange=()=>change({...settings,resize:resizeInput.checked});
@@ -43,14 +44,14 @@ export function mountMetro({development=false}={}){
   stage.classList.toggle('metro-resize',resizing);
   const height=stage.clientHeight;
   const scale=resizing&&height?Math.max(0,(height-bar.getBoundingClientRect().height)/height):1;
-  content.style.transform=`scale(${scale})`;
+  content.style.transform=`scale(${resizing&&settings.stretch?1:scale},${scale})`;
  }
  new ResizeObserver(layout).observe(stage);
  function draw(){
   bar.style.setProperty('--metro-background-opacity',String(settings.opacity/100));
   bar.hidden=!settings.enabled;stage.classList.toggle('metro-visible',settings.enabled);
   layout();
-  if(enabledInput){enabledInput.checked=settings.enabled;modeInput.value=settings.mode;resizeInput.checked=settings.resize;resizeInput.disabled=!settings.enabled;opacityInput.value=settings.opacity;opacityOutput.textContent=`${settings.opacity}%`;}
+  if(enabledInput){enabledInput.checked=settings.enabled;modeInput.value=settings.mode;resizeInput.checked=settings.resize;resizeInput.disabled=!settings.enabled;stretchInput.checked=settings.stretch;stretchInput.disabled=!settings.enabled||!settings.resize;opacityInput.value=settings.opacity;opacityOutput.textContent=`${settings.opacity}%`;}
   if(!settings.enabled)return;
   const now=Date.now(),demo=settings.mode==='demo';
   const stale=!demo&&(!data||now-data.observedAt>90000);

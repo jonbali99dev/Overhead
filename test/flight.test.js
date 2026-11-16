@@ -87,3 +87,15 @@ test('flight info size is relative to model size and survives saved links',async
  assert.equal(changed.left,right.left);
  assert.equal(changed.scale,0.6);
 });
+
+
+
+test('display font defaults follow the source, validate choices and survive links',async()=>{
+ const {displayFontFor}=await import('../public/flight.js');
+ assert.ok(displayFontFor(cleanConfig({source:'sample'})).includes('Diatype Variable'));
+ assert.ok(displayFontFor(cleanConfig({source:'document'})).includes('Nunito Sans'));
+ const settings=cleanConfig({source:'sample',fontFamily:'georgia'});
+ assert.equal(displayFontFor(settings),'Georgia,serif');
+ assert.equal(decodeConfig(encodeConfig(settings)).fontFamily,'georgia');
+ assert.equal(cleanConfig({fontFamily:'invalid'}).fontFamily,'auto');
+});
