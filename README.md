@@ -62,3 +62,9 @@ Validation: `npm test`, `npm run build`, and local headless Chromium checks of r
 Compact-bar verification includes main-editor control placement, inline layout, preserved full-canvas aspect ratio and bottom edge in resize mode, overlay/full-size restoration, cross-tab projector sync, viewport resizing and unchanged flight previews.
 
 Metro background opacity is adjustable from 0–100% in the main Metro controls (default 85%). Only the bar background fades; destination text, departure times and the logo retain their opacity. Opacity changes save and sync between same-browser tabs without restarting the departure feed. Direction arrows have been removed.
+
+## Display fonts and stretch mode
+
+The final editor section selects the document/overlay font and saves it with the existing display configuration, links and JSON exports. Automatic defaults to **Diatype Variable** for Sample and **Nunito Sans** for documents. Sample's public Cargo page was inspected in Chromium: its headings use `Diatype Variable`, loaded from Cargo's `Cargo-DiatypePlusVariable.woff2` (plus the italic file). The display references those same hosted resources with Arial fallback if unavailable; font binaries are not copied into the repository. The embedded menu retains its Cargo typography, independent of the selector. Font selection also applies to flight labels, clock and the Metro bar; the editor UI is unchanged.
+
+**Stretch resized screen to fill width** is an optional Metro control, off by default. With resizing and the bar enabled, it fills the complete width and remaining height above the bar, which changes the original aspect ratio. Disable stretch to preserve the canvas proportions. The option saves/syncs with the Metro settings and has no effect in overlay mode or when the bar is off.
