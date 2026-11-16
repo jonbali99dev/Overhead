@@ -64,3 +64,17 @@ test('real TfNSW M1 full line labels retain both Metro directions and exclude ot
  assert.deepEqual(result.map(d=>d.destination),['Tallawong','Bankstown']);
  assert.ok(result.every(d=>d.realtime&&d.time===new Date(now+318000).toISOString()));
 });
+
+
+test('destination urgency follows exact upcoming thresholds and clears for expired times',async()=>{
+ const {departureUrgent}=await import('../public/metro-data.js');
+ const time=seconds=>new Date(now+seconds*1000).toISOString();
+ assert.equal(departureUrgent('Tallawong',time(60),now),true);
+ assert.equal(departureUrgent('Tallawong',time(61),now),false);
+ assert.equal(departureUrgent('Bankstown',time(180),now),true);
+ assert.equal(departureUrgent('Bankstown',time(181),now),false);
+ assert.equal(departureUrgent('Tallawong',time(0),now),true);
+ assert.equal(departureUrgent('Bankstown',time(-1),now),false);
+ assert.equal(departureUrgent('Unknown',time(30),now),false);
+ assert.equal(departureUrgent('Tallawong','invalid',now),false);
+});

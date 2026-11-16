@@ -13,3 +13,9 @@ export function demoDepartures(now=Date.now()){
   destination,time:new Date(now+(minutes+index)*60000).toISOString(),realtime:false
  })));
 }
+
+export function departureUrgent(destination,time,now=Date.now()){
+ const limit={Tallawong:60,Bankstown:180}[destination];
+ const seconds=(Date.parse(time)-now)/1000;
+ return Number.isFinite(seconds)&&seconds>=0&&seconds<=limit;
+}
