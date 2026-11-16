@@ -19,7 +19,11 @@ export default async function handler(req,res){
   const observedAt=Date.now();
   const departures=normaliseDepartures(data,observedAt);
   res.setHeader('Cache-Control','public, s-maxage=15, max-age=0');
-  return res.status(200).json({station:'Sydenham',observedAt,departures,source:'Transport for NSW'});
+  return res.status(200).json({station:'Sydenham',observedAt,departures,source:'Transport for NSW',
+   ...(req.query?.diagnostics==='1'?{diagnostics:{stopId:stop,receivedCount:data.stopEvents.length,
+    services:data.stopEvents.slice(0,12).map(event=>({number:event.transportation?.number,name:event.transportation?.name,product:event.transportation?.product,destination:event.transportation?.destination?.name,planned:event.departureTimePlanned,estimated:event.departureTimeEstimated,cancelled:event.isCancelled,properties:event.properties,location:event.location?.name})),
+    locations:data.locations?.slice(0,5).map(location=>({id:location.id,name:location.name}))
+   }}:{})});
  }catch{
   return res.status(503).json({error:'Metro departure times temporarily unavailable',code:'UNAVAILABLE'});
  }
