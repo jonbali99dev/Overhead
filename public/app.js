@@ -434,7 +434,7 @@ if(isProjector){
   document.querySelectorAll('.doc-column[role=textbox]').forEach(col=>{col.contentEditable=value?'plaintext-only':'false';col.setAttribute('aria-readonly',String(!value));});
   metroHandle?.setEditable(value);
  };
- import('./metro.js?v=publish-7').then(async module=>{
+ import('./metro.js?v=wall-8').then(async module=>{
   metroHandle=module.mountMetro({development:metroDevelopment,external:sharedMode,onChange:()=>sharedClient?.queueSave()});
   if(!isProjector)collapseSettings(liveControls||document.querySelector('.sidebar'));
   if(sharedMode){
