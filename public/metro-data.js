@@ -4,12 +4,13 @@ export function departureLabel(time,now=Date.now()){
  if(!Number.isFinite(seconds)||seconds<0)return null;
  return seconds<60?'Due':`${Math.ceil(seconds/60)} min`;
 }
-export function upcoming(departures,destination,now=Date.now()){
+export function upcoming(departures,destination,now=Date.now(),count=3){
+ const limit=Number.isFinite(count)?Math.max(1,Math.min(5,Math.floor(count))):3;
  return departures.filter(d=>d.destination===destination&&departureLabel(d.time,now)!==null)
-  .sort((a,b)=>Date.parse(a.time)-Date.parse(b.time)).slice(0,3);
+  .sort((a,b)=>Date.parse(a.time)-Date.parse(b.time)).slice(0,limit);
 }
-export function demoDepartures(now=Date.now()){
- return destinations.flatMap((destination,index)=>[2,6,10].map(minutes=>({
+export function demoDepartures(now=Date.now(),count=3){
+ return destinations.flatMap((destination,index)=>Array.from({length:count},(_,i)=>2+i*4).map(minutes=>({
   destination,time:new Date(now+(minutes+index)*60000).toISOString(),realtime:false
  })));
 }
