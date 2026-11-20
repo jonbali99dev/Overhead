@@ -78,3 +78,37 @@ test('destination urgency follows exact upcoming thresholds and clears for expir
  assert.equal(departureUrgent('Unknown',time(30),now),false);
  assert.equal(departureUrgent('Tallawong','invalid',now),false);
 });
+
+test('Metro layout options survive legacy settings and sanitize invalid slider inputs',async()=>{
+ const {cleanMetro}=await import('../public/metro-settings.js');
+ const old=cleanMetro({enabled:true,opacity:40});
+ assert.equal(old.combined,false);assert.equal(old.logoLocked,true);assert.equal(old.textScale,100);assert.equal(old.tallawongCount,3);assert.equal(old.bankstownPosition,100);
+ const clean=cleanMetro({combined:true,logoLocked:false,textScale:999,leftInset:-1,rightInset:NaN,bottomInset:Infinity,groupGap:99,tallawongPosition:-10,bankstownPosition:200,tallawongCount:2.9,bankstownCount:0});
+ assert.equal(clean.textScale,200);assert.equal(clean.leftInset,0);assert.equal(clean.rightInset,0);assert.equal(clean.bottomInset,0);assert.equal(clean.groupGap,8);assert.equal(clean.tallawongPosition,0);assert.equal(clean.bankstownPosition,100);assert.equal(clean.tallawongCount,2);assert.equal(clean.bankstownCount,1);assert.equal(clean.logoLocked,false);
+ assert.doesNotThrow(()=>cleanMetro(null));
+});
+test('departure count selects one to five future services without changing the default',()=>{
+ const services=Array.from({length:6},(_,i)=>({destination:'Tallawong',time:new Date(now+(i+1)*60000).toISOString(),realtime:true}));
+ assert.equal(upcoming(services,'Tallawong',now).length,3);
+ assert.equal(upcoming(services,'Tallawong',now,1).length,1);
+ assert.equal(upcoming([...services].reverse(),'Tallawong',now,5).length,5);
+ assert.equal(upcoming(services,'Tallawong',now,99).length,5);
+ assert.equal(upcoming(services,'Tallawong',now,0).length,1);
+});
+test('independent Metro group positions stay on canvas and avoid collisions',async()=>{
+ const {placeMetroGroups}=await import('../public/metro-layout.js');
+ assert.deepEqual(placeMetroGroups(1000,[200,200],[0,100],20),{stacked:false,lefts:[0,800],widths:[200,200]});
+ assert.deepEqual(placeMetroGroups(1000,[200,200],[25,100],20).lefts,[200,800]);
+ assert.deepEqual(placeMetroGroups(1000,[200,200],[0,75],20).lefts,[0,600]);
+ const crossed=placeMetroGroups(1000,[300,300],[100,0],20);
+ assert.equal(crossed.lefts[0],380);assert.equal(crossed.lefts[1],700);
+ assert.equal(placeMetroGroups(400,[300,200],[0,100],20).stacked,true);
+ assert.equal(placeMetroGroups(0,[100,100],[0,100],20).stacked,true);
+});
+
+test('dragging one Metro group stops at its neighbour without moving that neighbour',async()=>{
+ const {moveMetroGroup}=await import('../public/metro-layout.js');
+ assert.deepEqual(moveMetroGroup(1000,[200,200],[0,400],0,100,20),[22.5,50]);
+ assert.deepEqual(moveMetroGroup(1000,[200,200],[180,400],1,0,20),[22.5,50]);
+ assert.deepEqual(moveMetroGroup(1000,[200,200],[180,400],1,100,20),[22.5,100]);
+});
