@@ -79,3 +79,10 @@ The final editor section selects the document/overlay font and saves it with the
 ## Cloud handoff
 
 Start with [the cloud overview](docs/handoffs/overhead-overview.md) for architecture, access requirements and current continuity notes.
+
+## Metro wall layout
+Open **Metro departures** in the editor. Enable **Keep destination and times together** to move Tallawong and Bankstown independently with their position sliders. Positions travel across the available bar; they stop before groups collide. The spacing slider adjusts the destination-to-time gap. **Lock Metro logo on the left** keeps it at the left wall cushion; unlocked, it travels with Tallawong.
+
+Text size (75–200%) changes the bar height. Left/right wall cushions (0–25%) and bottom cushion (0–10%) are measured against the projected screen width, so preview and projector agree. Each direction can show 1–5 departures, subject to the feed and available room. Later times are hidden first when space is tight; directions stack if their soonest departures cannot fit together. On extreme wide/short canvases, optional times are removed and, if needed, text and bottom padding are fitted so the bar leaves at least 20% of the canvas for the main display. The editor explains when a fallback is active. The screen resize option reserves the full bar height, including bottom cushion; overlay mode raises bottom clock/attribution above the bar. Existing saved settings keep the original layout until these controls are changed and **Publish Changes** is clicked.
+
+Browser check: install Playwright and Chromium, then run `node scripts/check-metro-layout.cjs`. Set `PLAYWRIGHT_MODULE_PATH` and `CHROMIUM_PATH` when installed outside the project. It uses an isolated local store and mocked external feeds, and never changes the production display.
