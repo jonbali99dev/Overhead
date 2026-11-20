@@ -78,3 +78,9 @@ test('publishing fences legacy autosave sessions and rejects local-only media',(
  assert.throws(()=>save(published,a),e=>e.status===423);
  assert.throws(()=>transition(published,'publish',{settings:{source:'document',backgroundType:'upload',mediaId:'local-file'}},b,now+2000),e=>e.status===422);
 });
+
+test('published Metro wall layout keeps independent positions and direction counts',()=>{
+ const state=transition(initialState(),'publish',{settings:{source:'sample'},metro:{enabled:true,combined:true,tallawongPosition:15,bankstownPosition:85,tallawongCount:1,bankstownCount:5,leftInset:3,rightInset:4,bottomInset:2,textScale:150,logoLocked:false,groupGap:2}},a,now);
+ const saved=publicState(state,now).metro;
+ assert.equal(saved.tallawongPosition,15);assert.equal(saved.bankstownPosition,85);assert.equal(saved.tallawongCount,1);assert.equal(saved.bankstownCount,5);assert.equal(saved.textScale,150);assert.equal(saved.leftInset,3);assert.equal(saved.rightInset,4);assert.equal(saved.bottomInset,2);assert.equal(saved.logoLocked,false);assert.equal(saved.groupGap,2);
+});
