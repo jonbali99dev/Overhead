@@ -438,7 +438,7 @@ if(isProjector){
   metroHandle=module.mountMetro({development:metroDevelopment,external:sharedMode,onChange:()=>sharedClient?.queueSave()});
   if(!isProjector)collapseSettings(liveControls||document.querySelector('.sidebar'));
   if(sharedMode){
-   const {SharedControl}=await import('./shared-control.js?v=publish-7');
+   const {SharedControl}=await import('./shared-control.js?v=sync-9');
    sharedClient=new SharedControl({projector:isProjector,getSnapshot:()=>({settings:config,metro:metroHandle.getSettings()}),
     applySnapshot:(settings,metro)=>{receive(settings,{authoritative:true});metroHandle.applySettings(metro);try{localStorage.setItem(KEY,JSON.stringify(config));localStorage.setItem(config.source==='sample'?SAMPLE_KEY:DOCUMENT_KEY,JSON.stringify(config));}catch{}},
     setEditable,isBusy:()=>busy&&!frozen,prepareSnapshot:async()=>{await prepareSharedMedia();},
