@@ -12,7 +12,7 @@ No lease or version operation is exposed in the editor. Legacy lease-gated endpo
 
 ## Storage and authentication
 
-- Supabase holds one private JSON record and a monotonically increasing storage generation. `overhead_compare_swap` updates only the expected generation. The server retries concurrent presence/controller operations, and explicit publications serialize in acceptance order.
+- Supabase holds one private JSON record and a monotonically increasing storage generation. `overhead_compare_swap` updates only the expected generation. The server retries concurrent controller operations, and explicit publications serialize in acceptance order.
 - The database table is in `overhead_private`, has RLS enabled, and grants no access to public/anon/authenticated roles. Public-schema read/CAS functions use `SECURITY INVOKER` and may only be executed by `service_role`.
 - A Supabase Edge Function is the server-only relay. It authenticates a high-entropy Vercel-held secret by SHA-256 digest before using Supabase's runtime-injected server credential. The digest is non-secret. No privileged Supabase credential is retrieved, committed or passed to the browser.
 - `verify_jwt` is false specifically because the function implements its own server-key authentication. Missing or wrong credentials are rejected. Do not remove that check.
@@ -39,3 +39,6 @@ No migration silently imports an arbitrary browser's setup. If storage is unavai
 ## Caching and releases
 
 Pages and APIs are served without browser caching. Unchanged-state reads omit the configuration payload. Live clients check a deployment release marker, pause edits when an update is detected, and reload once the current animation is no longer busy. Last-known local state is only an offline rendering fallback, never an automatic cloud write. The source build emits public deployment metadata with no secrets.
+
+## Log volume and idle tabs
+Live clients read every three seconds while visible and do not send periodic presence writes. Hidden tabs pause polling; visibility, online and back-forward-cache restoration trigger a fresh read as soon as the tab is visible. Settings and refresh versions persist, so paused tabs catch up without needing retained transient commands. Legacy heartbeat API requests are read-only unless the caller owns an unexpired legacy controller lease. This preserves the visible sync cadence and atomic publish behavior while removing redundant Supabase Edge Function/RPC invocations and their automatic request logs. Metro and aircraft polling remain separate.
