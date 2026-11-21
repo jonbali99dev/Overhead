@@ -9,7 +9,6 @@ let sharedClient=null,metroHandle=null,liveControls=null;
 if(sharedMode&&document.body.classList.contains('projector'))document.body.classList.add('shared-pending');
 const $=id=>document.getElementById(id),isProjector=document.body.classList.contains('projector'),KEY=metroDevelopment?'overhead-dev-metro-display':'overhead-display-v2';
 const SAMPLE_KEY=metroDevelopment?'overhead-dev-metro-sample':'overhead-sample-display', DOCUMENT_KEY=metroDevelopment?'overhead-dev-metro-document':'overhead-document-display';
-const REFRESH_KEY=metroDevelopment?'overhead-dev-metro-refresh':'overhead-refresh-screens';
 function readSaved(key){
  try{return JSON.parse(localStorage.getItem(key));}catch{return null;}
 }
@@ -354,19 +353,6 @@ if(!isProjector){
   toastTimer=setTimeout(()=>{toast.textContent='';},2400);
  }
  $('save-settings').onclick=()=>showToast(persist()?'Saved':'Could not save');
- $('refresh-screens').onclick=()=>{
-  if(sharedMode){sharedClient?.command({type:'refresh'});showToast('Refresh sent to connected projectors');return;}
-  try{
-   localStorage.setItem(REFRESH_KEY,crypto.randomUUID?.()||String(Date.now()));
-  }catch{
-   if(!channel){
-    showToast('Could not request refresh');
-    return;
-   }
-   channel.postMessage({type:'refresh'});
-  }
-  showToast('Refresh requested');
- };
  function saveModelSize(value){
   const model=selectedModel();
   if(!model)return;
@@ -438,7 +424,7 @@ if(isProjector){
   metroHandle=module.mountMetro({development:metroDevelopment,external:sharedMode,onChange:()=>sharedClient?.queueSave()});
   if(!isProjector)collapseSettings(liveControls||document.querySelector('.sidebar'));
   if(sharedMode){
-   const {SharedControl}=await import('./shared-control.js?v=sync-9');
+   const {SharedControl}=await import('./shared-control.js?v=push-10');
    sharedClient=new SharedControl({projector:isProjector,getSnapshot:()=>({settings:config,metro:metroHandle.getSettings()}),
     applySnapshot:(settings,metro)=>{receive(settings,{authoritative:true});metroHandle.applySettings(metro);try{localStorage.setItem(KEY,JSON.stringify(config));localStorage.setItem(config.source==='sample'?SAMPLE_KEY:DOCUMENT_KEY,JSON.stringify(config));}catch{}},
     setEditable,isBusy:()=>busy&&!frozen,prepareSnapshot:async()=>{await prepareSharedMedia();},
