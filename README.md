@@ -3,14 +3,14 @@ Personal projector experiment with a browser editor, looping background media, a
 
 ## Open and control
 - `/` and `/control` are the editor. Change settings in the local preview, then click **Publish Changes**. The last explicit publication wins; no takeover or version controls are needed. **Last edited** shows the saved publication time in Sydney time.
-- Publishing stores the full display setup and automatically refreshes connected projectors. **Force refresh** above the preview reloads projectors using the saved setup without publishing your draft.
+- Publishing stores the full display setup and automatically refreshes connected projectors. If a projector misses an update, refresh its browser manually; there is no Force refresh button.
 - Settings are collapsible. Clock, Metro and live flight checkboxes remain available when collapsed. Copy/open projector links sit above the preview. Settings may be imported into a draft.
 - `/sample`, `/projector` and `/projector.html` are passive displays of the same saved setup, including source, Metro and font. They have no app controls. Use browser fullscreen/kiosk on the display device.
 - Editors with an unsaved draft retain it when another device publishes; editors without a draft follow saved settings. Projectors catch up after reconnecting. Settings and refresh requests are stored centrally; URL snapshots and browser caches do not override them.
 - `/test`, `/test/display`, legacy `/dev/metro` routes and Preview deployments stay isolated from the live backend. Test mode retains local browser settings behavior.
-- Existing pages need one ordinary refresh to install this version. Later code releases reload automatically when there is no draft or animation in progress. Test flight buttons affect the editor preview only.
+- Existing pages need one ordinary refresh to install this version. There are no timed release checks: new code is detected on the next settings read, push reconnect or manual browser refresh. When detected, reload waits until there is no draft or animation in progress. Test flight buttons affect the editor preview only.
 
-The shared backend and its activation steps are described in [Shared control setup](docs/shared-control.md). Live access uses Vercel Authentication for All Deployments, including the production alias; sign in on controller/projector devices if prompted. do not disable it when deploying the control APIs.
+The shared backend and its activation steps are described in [Shared control setup](docs/shared-control.md). The owner explicitly chose public access for both editor and projector; deployment protection is disabled. The database and storage remain private behind the server relay.
 
 ## Backgrounds
 Solid colour, looping muted YouTube embed, or upload a video/image. YouTube must permit embedding; playback/ads/availability are controlled by YouTube and browser autoplay policy. No video download/proxy.
@@ -27,7 +27,7 @@ Live data is free adsb.lol (ODbL 1.0), with visible attribution. No paid API or 
 Routes use adsb.lol's inferred route endpoint, based on VRS standing data. Only a plausible two-airport match is shown, explicitly labelled Estimated route. It is not a confirmed live itinerary. Unknown, failed or ambiguous matches display Route unavailable. The route service was returning errors during development; no paid fallback is used. Route requests are limited to up to three approaching aircraft, cached per browser for 10 minutes and at CDN where possible. Server requests have timeouts; route failure does not stop the plane. Live routes are prefetched as aircraft approach. Demo routes are clearly labelled Simulated flight.
 
 ## Development and deployment
-Node 22+: `npm run dev`, http://localhost:3000. No dependencies. `npm test` and `npm run build`.
+Node 22+: `npm ci`, then `npm run build`. Use `OVERHEAD_LOCAL_SYNC=1 npm run dev` at http://localhost:3000 for isolated local settings/push. `npm test` and `npm run build` verify source. The pinned official Realtime client is bundled locally; the build needs its pinned esbuild dependency.
 GitHub jonbali99dev/Overhead, main deploys to Vercel overhead-flight. Framework Other; output public; Node API functions in api/. Live control additionally requires OVERHEAD_SYNC_URL and OVERHEAD_SYNC_SECRET; Metro requires TFNSW_API_KEY. See setup documentation. Hobby is for personal noncommercial use; review hosting/data terms before a permanent commercial deployment. Project protection is managed by Vercel.
 
 ## Aircraft silhouettes
@@ -87,7 +87,9 @@ Text size (75–200%) changes the bar height. Left/right wall cushions (0–25%)
 
 Browser check: install Playwright and Chromium, then run `node scripts/check-metro-layout.cjs`. Set `PLAYWRIGHT_MODULE_PATH` and `CHROMIUM_PATH` when installed outside the project. It uses an isolated local store and mocked external feeds, and never changes the production display.
 
-## Shared-sync request volume
-Visible editors and projectors still fetch fresh settings every three seconds. Hidden tabs pause settings reads and check immediately when shown again or restored from the back-forward cache. Publish and Force refresh remain immediate writes; their durable revision/refresh counters let returning tabs catch up. Routine presence heartbeats were removed because the old session/take-control panel no longer exists. Old client heartbeat requests only write when renewing an active legacy controller lease.
+## Push settings updates
+Settings are read on load, push subscription/reconnection, meaningful notifications, visible-tab return, online recovery or manual browser refresh. There is no periodic settings polling or presence heartbeat. Supabase Realtime keeps a WebSocket connection open while visible; its small keepalives do not read the settings database. Hidden pages disconnect. If live updates are unavailable, refresh the projector browser manually. Metro/aircraft polling stays independent.
 
-The shared Supabase backend was introduced on 16 November 2026. Its automatic Edge Function invocation and RPC gateway logs account for the ingestion increase, rather than application console output or Metro/aircraft data. Avoid adding periodic writes or verbose logs to polling paths. No read cache or slower visible polling interval is used by this optimization.
+The database trigger broadcasts only revision counters after publication/refresh changes, never settings, server credentials or private media URLs. All events are hints; browsers fetch the authoritative API record before acting. The public publishable key grants no direct access to the private singleton. Preview deployments never subscribe to the live channel. Explicit local testing uses a local-only SSE adapter.
+
+The polling backend introduced on 16 November caused automatic Edge Function/RPC logs. See [the investigation](docs/2026-11-21-sync-log-usage.md). Push removes the remaining idle settings reads; connection, publication and error logs still exist. Actual ingestion savings require a comparable post-deployment usage window.
