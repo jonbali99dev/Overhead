@@ -1,22 +1,23 @@
+import {connectPush} from './push.js?v=push-10';
 const LAST_KNOWN='overhead-shared-last-known-v1';
 const sydneyTime=new Intl.DateTimeFormat('en-AU',{timeZone:'Australia/Sydney',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
 const sydneyDate=new Intl.DateTimeFormat('en-AU',{timeZone:'Australia/Sydney',day:'2-digit',month:'2-digit',year:'numeric'});
 export class SharedControl{
- constructor({projector,getSnapshot,applySnapshot,setEditable,onCommand,isBusy,prepareSnapshot}){
-  Object.assign(this,{projector,getSnapshot,applySnapshot,setEditable,onCommand,isBusy,prepareSnapshot});
+ constructor({projector,getSnapshot,applySnapshot,setEditable,onCommand,isBusy,prepareSnapshot,pushConnector=connectPush}){
+  Object.assign(this,{projector,getSnapshot,applySnapshot,setEditable,onCommand,isBusy,prepareSnapshot,pushConnector});
   this.id=crypto.randomUUID();this.token=crypto.randomUUID()+crypto.randomUUID();
   this.label=`${projector?'Projector':'Editor'} · ${navigator.platform||'Browser'} · ${this.id.slice(0,4)}`;
   this.record=null;this.connected=false;this.isController=false;this.dirty=false;this.saving=false;this.appliedRevision=-1;
-  this.release=null;this.lastSequence=null;this.lastRefresh=null;this.error='';this.polling=false;this.stopped=false;this.pollGeneration=0;this.pollAbort=null;
+  this.release=null;this.lastSequence=null;this.lastRefresh=null;this.error='';this.polling=false;this.stopped=false;this.pollGeneration=0;this.pollAbort=null;this.refreshAgain=false;this.pushStop=null;this.pushGeneration=0;
   this.button=document.getElementById('save-settings');
   if(!projector&&this.button)this.button.onclick=()=>this.publish();
   this.setEditable(false);
   try{const cached=JSON.parse(localStorage.getItem(LAST_KNOWN));if(cached?.settings){this.applySnapshot(cached.settings,cached.metro);document.body.classList.remove('shared-pending');}}catch{}
-  document.addEventListener('visibilitychange',()=>{this.invalidatePoll();if(!document.hidden)this.poll();});
-  window.addEventListener('online',()=>{if(!document.hidden){this.invalidatePoll();this.poll();}});
-  window.addEventListener('pagehide',()=>{this.stopped=true;this.invalidatePoll();});
-  window.addEventListener('pageshow',event=>{if(event.persisted){this.stopped=false;this.invalidatePoll();this.poll();}});
-  this.poll();
+  document.addEventListener('visibilitychange',()=>{this.suspend();if(!document.hidden)this.resume();});
+  window.addEventListener('online',()=>{if(!document.hidden){this.suspend();this.resume();}});
+  window.addEventListener('pagehide',()=>{this.stopped=true;this.suspend();});
+  window.addEventListener('pageshow',event=>{if(event.persisted){this.stopped=false;this.suspend();this.resume();}});
+  this.resume();
  }
  async request(action,payload={},signal){
   const timeout=AbortSignal.timeout(12000);
@@ -49,7 +50,7 @@ export class SharedControl{
   this.release=record.release;
   document.body.classList.remove('shared-pending');this.updateUI();
   if(shouldRefresh)this.onCommand({type:'refresh'});
-  else if(this.updatePending&&!this.dirty&&!this.saving&&!this.isBusy())location.reload();
+  else this.maybeReload();
  }
  cache(record){try{localStorage.setItem(LAST_KNOWN,JSON.stringify({settings:record.settings,metro:record.metro}));}catch{}}
  message(text,error=false){
@@ -68,11 +69,38 @@ export class SharedControl{
    edited.title='Last published settings · Sydney time';
   }
  }
+ maybeReload(){
+  clearTimeout(this.releaseTimer);
+  if(!this.updatePending||this.dirty||this.saving||this.stopped||document.hidden)return;
+  if(this.isBusy())this.releaseTimer=setTimeout(()=>this.maybeReload(),1000);else location.reload();
+ }
+ suspend(){
+  this.invalidatePoll();clearTimeout(this.releaseTimer);this.pushGeneration++;
+  const stop=this.pushStop;this.pushStop=null;stop?.();
+ }
+ resume(){
+  if(this.stopped||document.hidden)return;
+  this.poll();this.startPush();
+ }
+ startPush(){
+  if(this.pushStop||this.stopped||document.hidden)return;
+  const generation=++this.pushGeneration;
+  const current=()=>generation===this.pushGeneration&&!this.stopped&&!document.hidden;
+  this.pushStop=this.pushConnector({
+   onChange:()=>{if(current())this.requestRefresh();},
+   onReady:()=>{if(current()){this.pushWarned=false;this.requestRefresh();}},
+   onStatus:status=>{if(current()&&['CHANNEL_ERROR','TIMED_OUT','CLOSED'].includes(status)&&!this.pushWarned){this.pushWarned=true;this.message('Live updates unavailable. Refresh projector screens manually if needed.',true);}}
+  });
+ }
+ requestRefresh(){
+  if(this.stopped||document.hidden)return;
+  if(this.polling)this.refreshAgain=true;else this.poll();
+ }
  invalidatePoll(){
-  clearTimeout(this.timer);this.pollGeneration++;this.pollAbort?.abort();this.pollAbort=null;this.polling=false;
+  this.pollGeneration++;this.pollAbort?.abort();this.pollAbort=null;this.polling=false;this.refreshAgain=false;
  }
  async poll(){
-  clearTimeout(this.timer);if(this.stopped||document.hidden||this.polling)return;
+  if(this.stopped||document.hidden||this.polling)return;
   const generation=this.pollGeneration,controller=new AbortController();this.polling=true;this.pollAbort=controller;
   try{
    const record=await this.request(undefined,{},controller.signal);
@@ -85,7 +113,7 @@ export class SharedControl{
   }finally{
    if(generation===this.pollGeneration){
     this.polling=false;this.pollAbort=null;
-    if(!this.stopped&&!document.hidden)this.timer=setTimeout(()=>this.poll(),3000);
+    if(this.refreshAgain&&!this.stopped&&!document.hidden){this.refreshAgain=false;this.poll();}
    }
   }
  }
@@ -95,15 +123,15 @@ export class SharedControl{
  }
  async publish(){
   if(this.saving||!this.connected||this.projector)return;
-  this.saving=true;this.updateUI();
+  this.saving=true;this.updateUI();let published=false;
   try{
    if(this.prepareSnapshot)await this.prepareSnapshot();
    const snapshot=this.getSnapshot();
    const result=await this.request('publish',snapshot);
-   this.dirty=false;this.accept(result);this.appliedRevision=result.revision;this.cache(this.record);this.error='';
-   this.message('Changes published. Projectors are refreshing.');
+   this.dirty=false;this.accept(result);this.appliedRevision=result.revision;this.cache(this.record);this.error='';published=true;
+   this.message('Changes published. Connected projectors are updating.');
   }catch(error){this.dirty=true;this.error=error.message;this.message(error.message,true);}
-  finally{this.saving=false;this.updateUI();}
+  finally{this.saving=false;if(published)this.accept(this.record);this.updateUI();this.maybeReload();}
  }
  async command(command){
   if(!this.connected){this.message('Reconnect before refreshing projectors.',true);return;}
