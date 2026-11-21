@@ -7,18 +7,20 @@ export class SharedControl{
   this.id=crypto.randomUUID();this.token=crypto.randomUUID()+crypto.randomUUID();
   this.label=`${projector?'Projector':'Editor'} · ${navigator.platform||'Browser'} · ${this.id.slice(0,4)}`;
   this.record=null;this.connected=false;this.isController=false;this.dirty=false;this.saving=false;this.appliedRevision=-1;
-  this.release=null;this.lastSequence=null;this.lastRefresh=null;this.lastHeartbeat=0;this.error='';this.polling=false;this.stopped=false;
+  this.release=null;this.lastSequence=null;this.lastRefresh=null;this.error='';this.polling=false;this.stopped=false;this.pollGeneration=0;this.pollAbort=null;
   this.button=document.getElementById('save-settings');
   if(!projector&&this.button)this.button.onclick=()=>this.publish();
   this.setEditable(false);
   try{const cached=JSON.parse(localStorage.getItem(LAST_KNOWN));if(cached?.settings){this.applySnapshot(cached.settings,cached.metro);document.body.classList.remove('shared-pending');}}catch{}
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden)this.poll();});
-  window.addEventListener('online',()=>this.poll());
-  window.addEventListener('pagehide',()=>{this.stopped=true;clearTimeout(this.timer);});
+  document.addEventListener('visibilitychange',()=>{this.invalidatePoll();if(!document.hidden)this.poll();});
+  window.addEventListener('online',()=>{if(!document.hidden){this.invalidatePoll();this.poll();}});
+  window.addEventListener('pagehide',()=>{this.stopped=true;this.invalidatePoll();});
+  window.addEventListener('pageshow',event=>{if(event.persisted){this.stopped=false;this.invalidatePoll();this.poll();}});
   this.poll();
  }
- async request(action,payload={}){
-  const options={cache:'no-store',signal:AbortSignal.timeout(12000)};
+ async request(action,payload={},signal){
+  const timeout=AbortSignal.timeout(12000);
+  const options={cache:'no-store',signal:signal?AbortSignal.any([signal,timeout]):timeout};
   if(action){options.method='POST';options.headers={'Content-Type':'application/json','x-overhead-client':this.id,'x-overhead-lease':this.token};options.body=JSON.stringify({action,label:this.label,role:this.projector?'projector':'controller',release:this.release,...payload});}
   const endpoint=!action&&this.record?.settings?`/api/control?revision=${this.record.revision}`:'/api/control';
   const response=await fetch(endpoint,options);const result=await response.json();
@@ -66,13 +68,26 @@ export class SharedControl{
    edited.title='Last published settings · Sydney time';
   }
  }
+ invalidatePoll(){
+  clearTimeout(this.timer);this.pollGeneration++;this.pollAbort?.abort();this.pollAbort=null;this.polling=false;
+ }
  async poll(){
-  clearTimeout(this.timer);if(this.stopped||this.polling)return;this.polling=true;
+  clearTimeout(this.timer);if(this.stopped||document.hidden||this.polling)return;
+  const generation=this.pollGeneration,controller=new AbortController();this.polling=true;this.pollAbort=controller;
   try{
-   this.accept(await this.request());
-   if(Date.now()-this.lastHeartbeat>10000){this.lastHeartbeat=Date.now();this.accept(await this.request('heartbeat'));}
-  }catch(error){this.connected=false;this.isController=false;document.body.classList.remove('shared-pending');this.updateUI();if(!this.projector&&this.error!==error.message){this.error=error.message;this.message('Connection unavailable. Your draft is kept; reconnect to publish.',true);}}
-  finally{this.polling=false;if(!this.stopped)this.timer=setTimeout(()=>this.poll(),document.hidden?15000:3000);}
+   const record=await this.request(undefined,{},controller.signal);
+   if(generation!==this.pollGeneration)return;
+   this.accept(record);
+  }catch(error){
+   if(generation!==this.pollGeneration||controller.signal.aborted)return;
+   this.connected=false;this.isController=false;document.body.classList.remove('shared-pending');this.updateUI();
+   if(!this.projector&&this.error!==error.message){this.error=error.message;this.message('Connection unavailable. Your draft is kept; reconnect to publish.',true);}
+  }finally{
+   if(generation===this.pollGeneration){
+    this.polling=false;this.pollAbort=null;
+    if(!this.stopped&&!document.hidden)this.timer=setTimeout(()=>this.poll(),3000);
+   }
+  }
  }
  queueSave(){
   if(this.projector||this.saving)return false;
